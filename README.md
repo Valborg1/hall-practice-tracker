@@ -44,6 +44,16 @@ Pin the page link in the WhatsApp group. People can register through **November 
 
 The tracker keeps running month after month from `START_DATE` (November 1, 2026). Every page opens on the current month, and the arrows at the top step back through earlier months.
 
+To let someone new join later, set `REGISTRATION_DEADLINE` to a date that hasn't passed yet and publish a new version (see "Updating" below). Set it back afterward to close registration again.
+
+## Updating
+
+The two parts update separately. Pushing to GitHub doesn't change `Code.gs` in Apps Script.
+
+- **Page only** (`index.html`): push to `main`. GitHub Pages updates in a minute or two. People may need to refresh.
+- **Backend** (`Code.gs`): in Apps Script, replace the code with the new `Code.gs`, click **Save**, then **Deploy > Manage deployments > Edit (pencil icon) > Version: New version > Deploy**. The URL stays the same.
+- **Both:** publish the backend first, then push the page. The new page expects the new backend. New sheet tabs (like Goals) are created automatically, so there's no need to run `setup()` again.
+
 ## Testing with a different date
 
 Entries can be logged for any day from `START_DATE` up to today. To see how the page looks on another day:
