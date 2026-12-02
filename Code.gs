@@ -1,5 +1,5 @@
 /**
- * November Word Tracker: backend
+ * Word Tracker: backend
  * Paste this into Extensions > Apps Script in your Google Sheet.
  * Run setup() once, then deploy as a web app (see README).
  * After any change to this file: Deploy > Manage deployments > Edit > Version: New version.
@@ -7,28 +7,27 @@
 
 // ===== Settings =====
 const TIME_ZONE = 'America/Chicago';       // everyone's dates follow this time zone
-const YEAR = 2026;
-const MONTH = 11;                          // November
-const DAYS_IN_CHALLENGE = 30;              // monthly goal = daily goal x this number
+const START_DATE = '2026-11-01';           // first day the tracker counts. Must be the 1st of a month.
 const REGISTRATION_DEADLINE = '2026-11-01'; // last day people can create an account
 const MAX_DAILY_WORDS = 20000;             // largest count accepted for one day
 const MAX_DAILY_GOAL = 10000;              // largest daily goal accepted
+const MAX_WEEKLY_GOAL = 70000;             // largest weekly goal accepted
 const HASH_ROUNDS = 200;
-const FAKE_TODAY = '';                     // for testing only, e.g. '2026-11-05'. Leave '' for the real date.
+const FAKE_TODAY = '';                     // for testing only, e.g. '2026-12-05'. Leave '' for the real date.
 
-const START_DATE = YEAR + '-' + pad(MONTH) + '-01';
-const END_DATE = YEAR + '-' + pad(MONTH) + '-' + pad(DAYS_IN_CHALLENGE);
-
-// Users columns:    username | passwordHash | salt | dailyGoal | projectTitle | isAdmin | createdAt
-// Entries columns:  username | date | words | updatedAt
-// Sessions columns: token | username | createdAt
+// dailyGoal in Users is the goal someone registered with. Later changes are rows in Goals,
+// each starting on its `from` date, so past days keep the goal that applied then.
+const SHEETS = {
+  Users: ['username', 'passwordHash', 'salt', 'dailyGoal', 'projectTitle', 'isAdmin', 'createdAt'],
+  Entries: ['username', 'date', 'words', 'updatedAt'],
+  Sessions: ['token', 'username', 'createdAt'],
+  Goals: ['username', 'from', 'type', 'goal', 'updatedAt']   // type is daily or weekly
+};
 
 // ===== One-time setup =====
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheet(ss, 'Users', ['username', 'passwordHash', 'salt', 'dailyGoal', 'projectTitle', 'isAdmin', 'createdAt']);
-  ensureSheet(ss, 'Entries', ['username', 'date', 'words', 'updatedAt']);
-  ensureSheet(ss, 'Sessions', ['token', 'username', 'createdAt']);
+  Object.keys(SHEETS).forEach(name => ensureSheet(ss, name, SHEETS[name]));
 }
 
 function ensureSheet(ss, name, headers) {
@@ -41,7 +40,7 @@ function ensureSheet(ss, name, headers) {
 
 // ===== Web endpoints =====
 function doGet() {
-  return ContentService.createTextOutput('November Word Tracker API is running.');
+  return ContentService.createTextOutput('Word Tracker API is running.');
 }
 
 function doPost(e) {
@@ -91,6 +90,9 @@ function handle(req) {
       return state(me);
     case 'updateProfile':
       updateProfile(me, req.projectTitle);
+      return state(me);
+    case 'setGoal':
+      setGoal(me, req.type, req.goal);
       return state(me);
     case 'adminSaveEntry':
       requireAdmin(me);
@@ -165,6 +167,45 @@ function updateProfile(me, projectTitle) {
   sheet('Users').getRange(me._row, 5).setValue(title);
 }
 
+// ===== Goals =====
+// A new goal starts today. Setting it again the same day replaces that day's change.
+function setGoal(me, type, goal) {
+  if (type !== 'daily' && type !== 'weekly') fail('Pick a daily or weekly goal.');
+  const max = type === 'weekly' ? MAX_WEEKLY_GOAL : MAX_DAILY_GOAL;
+  const g = toInt(goal);
+  if (!(g >= 1 && g <= max)) fail((type === 'weekly' ? 'Weekly' : 'Daily') + ' goal must be a whole number from 1 to ' + max.toLocaleString('en-US') + '.');
+
+  const from = today() < START_DATE ? START_DATE : today();
+  const key = me.username.toLowerCase();
+  const existing = readRows('Goals').find(r => r.username.toLowerCase() === key && r.from === from);
+  const before = goalHistory(me, goalsByUser()).filter(x => x.from < from).pop();
+  const sh = sheet('Goals');
+  if (before && before.type === type && before.goal === g) {
+    if (existing) sh.deleteRow(existing._row); // back to the goal they already had
+    return;
+  }
+  const row = [me.username, from, type, String(g), new Date().toISOString()];
+  if (existing) sh.getRange(existing._row, 1, 1, 5).setValues([row]);
+  else sh.appendRow(row);
+}
+
+function goalsByUser() {
+  const out = {};
+  readRows('Goals')
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+    .forEach(r => {
+      const k = r.username.toLowerCase();
+      (out[k] = out[k] || []).push({ from: r.from, type: r.type, goal: Number(r.goal) || 0 });
+    });
+  return out;
+}
+
+// Oldest first. The goal for a date is the last one whose `from` is on or before it.
+function goalHistory(user, byUser) {
+  const base = { from: START_DATE, type: 'daily', goal: Number(user.dailyGoal) || 0 };
+  return [base].concat(byUser[user.username.toLowerCase()] || []);
+}
+
 // ===== Entries =====
 function saveEntry(username, date, words) {
   validateDate(date);
@@ -177,7 +218,7 @@ function saveEntry(username, date, words) {
 // left open past midnight logs to the real day; the page is told which date was used.
 function addWords(username, words) {
   const date = today();
-  if (date < START_DATE || date > END_DATE) fail('Logging is only open during November.');
+  if (date < START_DATE) fail('Logging hasn’t opened yet.');
   const w = toInt(words);
   if (!(w !== 0 && Math.abs(w) <= MAX_DAILY_WORDS)) fail('Enter a whole number of words.');
 
@@ -214,7 +255,7 @@ function deleteEntry(username, date) {
 function validateDate(date) {
   const d = String(date || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) fail('Pick a valid date.');
-  if (d < START_DATE || d > END_DATE) fail('Pick a date in November.');
+  if (d < START_DATE) fail('Pick a date on or after ' + START_DATE + '.');
   if (d > today()) fail('You can’t log words for a future date.');
 }
 
@@ -241,16 +282,18 @@ function removeUser(me, user) {
   const key = user.username.toLowerCase();
   deleteRowsWhere('Entries', r => r.username.toLowerCase() === key);
   deleteRowsWhere('Sessions', r => r.username.toLowerCase() === key);
+  deleteRowsWhere('Goals', r => r.username.toLowerCase() === key);
   deleteRowsWhere('Users', r => r.username.toLowerCase() === key);
 }
 
 // ===== State sent to the page =====
 function state(me) {
   const byUser = {};
+  const goals = goalsByUser();
   readRows('Users').forEach(u => {
     byUser[u.username.toLowerCase()] = {
       username: u.username,
-      dailyGoal: Number(u.dailyGoal) || 0,
+      goals: goalHistory(u, goals),
       projectTitle: u.projectTitle,
       entries: {}
     };
@@ -270,13 +313,10 @@ function state(me) {
 
 function config() {
   return {
-    year: YEAR,
-    month: MONTH,
-    days: DAYS_IN_CHALLENGE,
     start: START_DATE,
-    end: END_DATE,
     maxDailyWords: MAX_DAILY_WORDS,
     maxDailyGoal: MAX_DAILY_GOAL,
+    maxWeeklyGoal: MAX_WEEKLY_GOAL,
     registrationOpen: today() <= REGISTRATION_DEADLINE
   };
 }
@@ -286,9 +326,14 @@ function today() {
   return FAKE_TODAY || Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
 }
 
+// Creates a missing tab, so a tab added in an update (like Goals) needs no extra step.
 function sheet(name) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  if (!sh) fail('Setup has not been run. Run setup() in the Apps Script editor.');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    ensureSheet(ss, name, SHEETS[name]);
+    sh = ss.getSheetByName(name);
+  }
   return sh;
 }
 
@@ -339,10 +384,6 @@ function cleanTitle(v) {
 function toInt(v) {
   const n = Number(v);
   return Number.isInteger(n) ? n : NaN;
-}
-
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
 }
 
 function fail(message, code) {

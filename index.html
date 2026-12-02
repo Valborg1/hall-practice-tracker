@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>November Word Tracker</title>
+<title>Word Tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -134,10 +134,24 @@ button.day { cursor: pointer; }
 .legend .l-today { box-shadow: 0 0 0 2px var(--gold); border-color: transparent; }
 .day-editor { margin-top: 14px; padding: 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .day-editor input[type=text] { background: var(--sheet); }
+.weeks-title { font-size: 1rem; margin: 18px 0 4px; }
+.weeks { list-style: none; margin: 0; padding: 0; }
+.weeks li { padding: 8px 0; border-top: 1px solid var(--rule); }
+.weeks li:first-child { border-top: 0; }
+.weeks .count { font-size: 0.875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weeks .status { font-size: 0.875rem; color: var(--ink-soft); }
+.weeks .status.met { color: var(--blue); font-weight: 700; }
+
+/* ===== Month switcher ===== */
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.month-nav .step { width: 44px; padding: 0; font-size: 1.375rem; line-height: 1; }
+.month-nav .name { text-align: center; min-width: 0; }
+.month-nav h2 { font-size: 1.125rem; }
+.month-nav .btn.plain { padding-top: 0; padding-bottom: 0; }
 
 /* ===== Forms ===== */
-label { display: block; font-size: 0.875rem; font-weight: 700; margin-bottom: 6px; }
-input[type=text], input[type=password], input[type=number], select {
+label, .field-label { display: block; font-size: 0.875rem; font-weight: 700; margin-bottom: 6px; }
+input[type=text], input[type=password], input[type=number], input[type=date], select {
   width: 100%; padding: 12px; border: 1px solid var(--rule); border-radius: 8px;
   background: var(--paper); font-size: 1rem;
 }
@@ -187,6 +201,7 @@ input:focus, select:focus { border-color: var(--blue); outline: none; box-shadow
 }
 .tabs .wrap { display: flex; }
 .tabs button { flex: 1; background: none; border: 0; padding: 14px 4px; cursor: pointer; font-weight: 700; color: var(--ink-soft); border-top: 3px solid transparent; }
+.tabs .four button { font-size: 0.8125rem; padding-left: 2px; padding-right: 2px; } /* admin's bar */
 .tabs button[aria-current=page] { color: var(--blue); border-top-color: var(--blue); }
 
 /* ===== Toast ===== */
@@ -208,7 +223,7 @@ input:focus, select:focus { border-color: var(--blue); outline: none; box-shadow
 <body>
 <div class="wrap">
   <header class="top">
-    <h1>November Word Tracker</h1>
+    <h1>Word Tracker</h1>
     <span class="day-badge" id="day-badge"></span>
   </header>
   <blockquote class="quote" id="quote"></blockquote>
@@ -258,7 +273,7 @@ const QUOTES = [
 const TOKEN_KEY = 'nano_tracker_token';
 const S = {
   token: null, info: null, data: null,
-  tab: 'me', viewing: null, sortBy: 'total',
+  tab: 'me', viewing: null, month: null, sortBy: 'total',
   authMode: 'login', editDate: null,
   adminUser: null, adminDate: null, busy: false
 };
@@ -331,66 +346,141 @@ async function run(action, payload, okMessage) {
   }
 }
 
-// ===== Dates and stats =====
+// ===== Dates =====
+// Dates are 'YYYY-MM-DD' strings and months are 'YYYY-MM'. The server decides what today is.
 function cfg() { return (S.data || S.info).config; }
 function today() { return (S.data || S.info).today; }
-function ds(d) { const c = cfg(); return `${c.year}-${pad(c.month)}-${pad(d)}`; }
-function dayNum() {
-  const c = cfg(), t = today();
-  if (t < c.start) return 0;
-  if (t > c.end) return c.days;
-  return parseInt(t.slice(8, 10), 10);
-}
-function lastLoggableDay() { return dayNum(); }
-function monthEnded() { return today() >= cfg().end; }
-function dateLabel(date) {
-  const d = new Date(date + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+function toDate(date) { return new Date(date + 'T12:00:00'); }
+function isoDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function addDays(date, n) { const d = toDate(date); d.setDate(d.getDate() + n); return isoDate(d); }
+function weekStart(date) { return addDays(date, -toDate(date).getDay()); } // weeks run Sunday to Saturday
+function dayOfMonth(date) { return Number(date.slice(8, 10)); }
+function daysIn(m) { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); }
+function lastDay(m) { return `${m}-${pad(daysIn(m))}`; }
+function monthDates(m) { const out = []; for (let d = 1; d <= daysIn(m); d++) out.push(`${m}-${pad(d)}`); return out; }
+function shiftMonth(m, n) { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return isoDate(d).slice(0, 7); }
+function firstMonth() { return cfg().start.slice(0, 7); }
+function currentMonth() { const t = today(), s = cfg().start; return (t < s ? s : t).slice(0, 7); }
+function viewMonth() { return S.month || currentMonth(); }
+function monthOver(m) { return today() >= lastDay(m); }
+function monthName(m) { return toDate(m + '-01').toLocaleDateString('en-US', { month: 'long' }); }
+function monthLabel(m) { return toDate(m + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
+function dateLabel(date) { return toDate(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
+function shortDate(date) { return toDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+function fullDate(date) { return toDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function weekLabel(ws) {
+  const we = addDays(ws, 6);
+  return ws.slice(0, 7) === we.slice(0, 7) ? `${shortDate(ws)}–${dayOfMonth(we)}` : `${shortDate(ws)} – ${shortDate(we)}`;
 }
 function shortWords(w) {
   if (w >= 1000) return (Math.round(w / 100) / 10).toString().replace(/\.0$/, '') + 'k';
   return String(w);
 }
+const words = n => `${fmt(n)} word${n === 1 ? '' : 's'}`;
+const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-function stats(u) {
-  const c = cfg(), dn = dayNum(), t = today();
-  const goal = u.dailyGoal * c.days;
-  let total = 0, daysWritten = 0, bestDay = 0, bestDate = null;
-  for (const [date, w] of Object.entries(u.entries)) {
+// ===== Goals =====
+// u.goals is oldest first. Each goal applies from its `from` date until the next one starts,
+// so changing your goal never rewrites the days before it.
+function goalOn(u, date) {
+  let g = u.goals[0];
+  for (const x of u.goals) if (x.from <= date) g = x;
+  return g;
+}
+function goalText(g) { return `${fmt(g.goal)} words a ${g.type === 'weekly' ? 'week' : 'day'}`; }
+function sumWords(u, from, to) {
+  let n = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) n += u.entries[d] || 0;
+  return n;
+}
+// A weekly goal counts as a seventh of itself on each day.
+function monthGoal(u, m) {
+  const total = monthDates(m).reduce((a, date) => { const g = goalOn(u, date); return a + (g.type === 'weekly' ? g.goal / 7 : g.goal); }, 0);
+  return Math.round(total);
+}
+
+// Progress toward the goal that covers `date`: that day for a daily goal, its week for a weekly one.
+function progressOn(u, date) {
+  const g = goalOn(u, date);
+  if (g.type === 'weekly') return { g, label: 'This week', done: sumWords(u, weekStart(date), date) };
+  return { g, label: 'Today', done: u.entries[date] || 0 };
+}
+
+// How often the goal was met in month m. Today, and the current week, count only once they're met.
+// A week is judged by the goal in effect at its end (or today, for the current week). It shows in
+// each month where at least one of its days had a weekly goal.
+function goalRecord(u, m) {
+  const t = today(), start = cfg().start, dates = monthDates(m);
+  const r = { daysMet: 0, days: 0, weeksMet: 0, weeks: 0, weekList: [] };
+  for (const date of dates) {
+    if (date > t || date < start) continue;
+    const g = goalOn(u, date);
+    if (g.type !== 'daily') continue;
+    const met = g.goal > 0 && (u.entries[date] || 0) >= g.goal;
+    if (met) r.daysMet++;
+    if (met || date < t) r.days++;
+  }
+  for (let ws = weekStart(dates[0]); ws <= dates[dates.length - 1]; ws = addDays(ws, 7)) {
+    const we = addDays(ws, 6), ref = we < t ? we : t;
+    if (ws > t || ref < start) continue;
+    const g = goalOn(u, ref);
+    if (g.type !== 'weekly' || !dates.some(d => d >= ws && d <= we && goalOn(u, d).type === 'weekly')) continue;
+    const total = sumWords(u, ws, we), met = g.goal > 0 && total >= g.goal, over = we < t;
+    if (met) r.weeksMet++;
+    if (met || over) r.weeks++;
+    r.weekList.push({ start: ws, words: total, goal: g.goal, status: met ? 'met' : (over ? 'missed' : 'open') });
+  }
+  return r;
+}
+
+// "on 3 of 4 days and in 1 of 2 weeks", or with short: "3 of 4 days, 1 of 2 weeks".
+function recordText(r, short) {
+  const parts = [];
+  if (r.days) parts.push(`${short ? '' : 'on '}${r.daysMet} of ${plural(r.days, 'day')}`);
+  if (r.weeks) parts.push(`${short ? '' : 'in '}${r.weeksMet} of ${plural(r.weeks, 'week')}`);
+  return parts.join(short ? ', ' : ' and ');
+}
+
+// ===== Stats =====
+function stats(u, m) {
+  const t = today(), dates = monthDates(m);
+  const goal = monthGoal(u, m);
+  let total = 0, daysWritten = 0, bestDay = 0, bestDate = null, longest = 0, run = 0;
+  for (const date of dates) {
+    const w = u.entries[date] || 0;
     total += w;
-    if (w > 0) daysWritten++;
+    if (w > 0) { daysWritten++; run++; longest = Math.max(longest, run); } else run = 0;
     if (w > bestDay) { bestDay = w; bestDate = date; }
   }
-  const todayWords = (t >= c.start && t <= c.end) ? (u.entries[t] || 0) : 0;
-  const daysLeft = t < c.start ? c.days : (t > c.end ? 0 : c.days - dn + 1);
+  const daysLeft = t < dates[0] ? dates.length : (t > lastDay(m) ? 0 : dates.length - dayOfMonth(t) + 1);
   const remaining = Math.max(0, goal - total);
   const needed = daysLeft > 0 ? Math.ceil(remaining / daysLeft) : 0;
+  const pct = goal ? Math.floor(total / goal * 100) : 0;
+  return { goal, total, pct, daysWritten, bestDay, bestDate, longest, daysLeft, remaining, needed, record: goalRecord(u, m) };
+}
 
+// Streaks run across months. Not having logged today yet keeps the current streak alive.
+function streaks(u) {
+  const t = today(), start = cfg().start;
   let longest = 0, run = 0;
-  for (let d = 1; d <= dn; d++) {
-    if ((u.entries[ds(d)] || 0) > 0) { run++; longest = Math.max(longest, run); } else run = 0;
+  for (let d = start; d <= t; d = addDays(d, 1)) {
+    if ((u.entries[d] || 0) > 0) { run++; longest = Math.max(longest, run); } else run = 0;
   }
   let current = 0;
-  let d = dn;
-  if (d > 0 && !(u.entries[ds(d)] > 0) && t <= c.end) d--; // today not logged yet keeps the streak alive
-  for (; d >= 1 && (u.entries[ds(d)] || 0) > 0; d--) current++;
-
-  const pct = goal ? Math.floor(total / goal * 100) : 0;
-  return { goal, total, pct, todayWords, daysLeft, remaining, needed, longest, current, daysWritten, bestDay, bestDate };
+  for (let d = (u.entries[t] || 0) > 0 ? t : addDays(t, -1); d >= start && (u.entries[d] || 0) > 0; d = addDays(d, -1)) current++;
+  return { current, longest };
 }
 
-// Pace is about today only: words left to reach today's goal, or how far past it.
-function paceToday(u, st) {
-  const c = cfg(), t = today();
-  if (t < c.start) return { value: '—', sub: 'starts Nov 1', share: 'Not started' };
-  if (t > c.end) return { value: '—', sub: 'November’s done', share: null };
-  const over = st.todayWords - u.dailyGoal;
-  if (over > 0) return { value: '+' + fmt(over), sub: 'over goal', cls: 'ahead', share: `+${fmt(over)} over today’s goal` };
-  if (over === 0) return { value: 'Done', sub: 'goal met', cls: 'ahead', share: 'today’s goal met' };
-  return { value: fmt(-over), sub: 'to go today', share: `${fmt(-over)} to go today` };
+// Pace is about today only, or this week for a weekly goal. Needed / day covers the month.
+function pace(u) {
+  const t = today();
+  if (t < cfg().start) return { label: 'Pace', value: '—', sub: 'starts ' + shortDate(cfg().start), share: 'Not started' };
+  const p = progressOn(u, t), over = p.done - p.g.goal, weekly = p.g.type === 'weekly';
+  const label = weekly ? 'This week' : 'Pace', when = weekly ? 'this week' : 'today';
+  if (over > 0) return { label, value: '+' + fmt(over), sub: 'over goal', cls: 'ahead', share: `+${fmt(over)} over ${when}’s goal` };
+  if (over === 0) return { label, value: 'Done', sub: 'goal met', cls: 'ahead', share: `${when}’s goal met` };
+  return { label, value: fmt(-over), sub: weekly ? 'to go' : 'to go today', share: `${fmt(-over)} to go ${when}` };
 }
-
-const words = n => `${fmt(n)} word${n === 1 ? '' : 's'}`;
 
 function users() { return S.data.users; }
 function findUser(name) { return users().find(u => u.username === name); }
@@ -415,6 +505,7 @@ function render() {
   if (S.viewing) html = personHTML();
   else if (S.tab === 'me') html = meHTML();
   else if (S.tab === 'group') html = groupHTML();
+  else if (S.tab === 'settings') html = settingsHTML();
   else if (S.tab === 'admin' && S.data.me.isAdmin) html = adminHTML();
   else html = meHTML();
   $('#main').innerHTML = html;
@@ -423,18 +514,33 @@ function render() {
 function renderHeader() {
   const src = S.data || S.info;
   if (!src) return;
-  const c = src.config, t = src.today, dn = dayNum();
-  $('#day-badge').textContent = t < c.start ? 'Starts Nov 1' : (t > c.end ? 'Finished' : `Day ${dn} of ${c.days}`);
-  const q = QUOTES[(parseInt(t.slice(8, 10), 10) - 1) % QUOTES.length];
+  const t = src.today, start = src.config.start, m = t.slice(0, 7);
+  $('#day-badge').textContent = t < start ? `Starts ${shortDate(start)}` : `Day ${dayOfMonth(t)} of ${daysIn(m)}`;
+  const q = QUOTES[(dayOfMonth(t) - 1) % QUOTES.length];
   $('#quote').innerHTML = `<p>${esc(q[0])}</p><cite>${esc(q[1])}</cite>`;
 }
 
 function renderTabs() {
-  const tabs = [['me', 'My progress'], ['group', 'Group']];
+  const tabs = [['me', 'My progress'], ['group', 'Group'], ['settings', 'Settings']];
   if (S.data.me.isAdmin) tabs.push(['admin', 'Admin']);
+  $('#tabs-inner').classList.toggle('four', tabs.length === 4);
   $('#tabs-inner').innerHTML = tabs.map(([id, label]) =>
     `<button data-action="tab" data-tab="${id}" ${S.tab === id && !S.viewing ? 'aria-current="page"' : ''}>${label}</button>`
   ).join('');
+}
+
+// Previous / next month. Hidden until there's more than one month to show.
+function monthNavHTML() {
+  const m = viewMonth(), cur = currentMonth();
+  if (firstMonth() === cur) return '';
+  return `<nav class="month-nav" aria-label="Month">
+    <button class="btn secondary step" data-action="month" data-step="-1" aria-label="Previous month" ${m <= firstMonth() ? 'disabled' : ''}>‹</button>
+    <div class="name">
+      <h2 aria-live="polite">${monthLabel(m)}</h2>
+      ${m === cur ? '' : `<button class="btn plain small" data-action="month" data-step="0">Back to ${monthName(cur)}</button>`}
+    </div>
+    <button class="btn secondary step" data-action="month" data-step="1" aria-label="Next month" ${m >= cur ? 'disabled' : ''}>›</button>
+  </nav>`;
 }
 
 // ===== Render: auth =====
@@ -463,7 +569,7 @@ function authHTML() {
       <div><label for="rg-pass">Password</label><input id="rg-pass" type="password" autocomplete="new-password" minlength="6" required>
         <p class="hint">At least 6 characters. Don’t reuse a password from another site.</p></div>
       <div><label for="rg-goal">Daily word goal</label><input id="rg-goal" type="number" inputmode="numeric" min="1" max="${max}" step="1" required>
-        <p class="hint" id="rg-month">Your goal can’t be changed after you register.</p></div>
+        <p class="hint">You can change it, or switch to a weekly goal, in Settings.</p></div>
       <div><label for="rg-title">Project title (optional)</label><input id="rg-title" type="text" maxlength="80"></div>
       <button class="btn block" type="submit">Create account</button>
     </form></section>`;
@@ -471,11 +577,31 @@ function authHTML() {
 
 // ===== Render: dashboards =====
 function dashboardHTML(u, editable) {
-  const st = stats(u), pace = paceToday(u, st);
-  let needed;
-  if (st.remaining === 0) needed = '<div class="value ahead">Goal met</div>';
-  else if (st.daysLeft === 0) needed = `<div class="value">—</div><div class="sub">${fmt(st.remaining)} short</div>`;
-  else needed = `<div class="value">${fmt(st.needed)}</div><div class="sub">for ${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'}</div>`;
+  const m = viewMonth(), cur = m === currentMonth(), st = stats(u, m);
+  const t = today(), ref = t < lastDay(m) ? t : lastDay(m);
+  const record = recordText(st.record);
+  let result;
+  if (cur) result = `${st.pct}% of ${monthName(m)}’s goal.`;
+  else if (st.remaining === 0) result = `Reached ${monthName(m)}’s goal.`;
+  else result = `Finished at ${st.pct}% of ${monthName(m)}’s goal.`;
+
+  let boxes;
+  if (cur) {
+    const p = pace(u), sk = streaks(u);
+    let needed;
+    if (st.remaining === 0) needed = '<div class="value ahead">Goal met</div>';
+    else if (st.daysLeft === 0) needed = `<div class="value">—</div><div class="sub">${fmt(st.remaining)} short</div>`;
+    else needed = `<div class="value">${fmt(st.needed)}</div><div class="sub">for ${plural(st.daysLeft, 'day')}</div>`;
+    boxes = `
+    <div class="stat"><div class="label">${p.label}</div><div class="value ${p.cls || ''}">${p.value}</div><div class="sub">${p.sub}</div></div>
+    <div class="stat"><div class="label">Needed / day</div>${needed}</div>
+    <div class="stat"><div class="label">Streak</div><div class="value">${plural(sk.current, 'day')}</div><div class="sub">longest ${sk.longest}</div></div>`;
+  } else {
+    boxes = `
+    <div class="stat"><div class="label">Wrote on</div><div class="value">${plural(st.daysWritten, 'day')}</div><div class="sub">of ${daysIn(m)}</div></div>
+    <div class="stat"><div class="label">Best day</div><div class="value">${st.bestDay ? fmt(st.bestDay) : '—'}</div><div class="sub">${st.bestDate ? shortDate(st.bestDate) : 'no words'}</div></div>
+    <div class="stat"><div class="label">Best streak</div><div class="value">${plural(st.longest, 'day')}</div><div class="sub">in a row</div></div>`;
+  }
 
   return `
   <section class="card hero">
@@ -484,33 +610,30 @@ function dashboardHTML(u, editable) {
         <h2>${esc(u.username)}</h2>
         ${u.projectTitle ? `<p class="project">${esc(u.projectTitle)}</p>` : ''}
       </div>
-      ${editable ? '<button class="btn secondary small" data-action="share-me">Share</button>' : ''}
+      ${editable && cur ? '<button class="btn secondary small" data-action="share-me">Share</button>' : ''}
     </div>
     <div class="total"><span class="big">${fmt(st.total)}</span><span class="of">of ${fmt(st.goal)} words</span></div>
     <div class="bar"><span style="width:${Math.min(100, st.pct)}%"></span></div>
-    <p class="muted small">${st.pct}% of monthly goal. Daily goal: ${fmt(u.dailyGoal)}.</p>
-    ${todayHTML(u, st, editable)}
+    <p class="muted small">${result} ${goalText(goalOn(u, ref))}${record ? `, met ${record}` : ''}.</p>
+    ${cur ? todayHTML(u, editable) : ''}
   </section>
-  <section class="stats three">
-    <div class="stat"><div class="label">Pace</div><div class="value ${pace.cls || ''}">${pace.value}</div><div class="sub">${pace.sub}</div></div>
-    <div class="stat"><div class="label">Needed / day</div>${needed}</div>
-    <div class="stat"><div class="label">Streak</div><div class="value">${st.current} day${st.current === 1 ? '' : 's'}</div><div class="sub">longest ${st.longest}</div></div>
+  <section class="stats three">${boxes}
   </section>
   <section class="card">
-    <h2>November</h2>
-    ${calendarHTML(u, editable)}
+    <h2>${monthName(m)}</h2>
+    ${calendarHTML(u, m, st.record, editable)}
   </section>`;
 }
 
-// Today's progress inside the hero card. On your own dashboard it includes the Add box.
-function todayHTML(u, st, editable) {
-  const c = cfg(), t = today();
-  if (t > c.end) return '';
-  if (t < c.start) return editable ? '<div class="hero-today"><p class="muted">Logging opens November 1.</p></div>' : '';
-  const met = u.dailyGoal > 0 && st.todayWords >= u.dailyGoal;
-  const pct = u.dailyGoal ? Math.min(100, st.todayWords / u.dailyGoal * 100) : 0;
+// Today's progress (or this week's, for a weekly goal) inside the hero card. On your own dashboard it includes the Add box.
+function todayHTML(u, editable) {
+  const t = today();
+  if (t < cfg().start) return editable ? `<div class="hero-today"><p class="muted">Logging opens ${shortDate(cfg().start)}.</p></div>` : '';
+  const p = progressOn(u, t);
+  const met = p.g.goal > 0 && p.done >= p.g.goal;
+  const pct = p.g.goal ? Math.min(100, p.done / p.g.goal * 100) : 0;
   return `<div class="hero-today">
-    <div class="row between"><strong>${met ? 'Goal met' : 'Today'}</strong><span class="count"><strong>${fmt(st.todayWords)}</strong> of ${fmt(u.dailyGoal)}</span></div>
+    <div class="row between"><strong>${met ? 'Goal met' : p.label}</strong><span class="count"><strong>${fmt(p.done)}</strong> of ${fmt(p.g.goal)}</span></div>
     <div class="bar${met ? ' gold' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></div>
     ${editable ? `<form id="add-form" novalidate>
       <label for="add-words">Words this session</label>
@@ -523,18 +646,19 @@ function todayHTML(u, st, editable) {
   </div>`;
 }
 
-function calendarHTML(u, editable) {
-  const c = cfg(), t = today();
-  const first = new Date(c.year, c.month - 1, 1).getDay();
+function calendarHTML(u, m, record, editable) {
+  const t = today();
+  const first = toDate(m + '-01').getDay();
   let cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow" aria-hidden="true">${d.slice(0, 1)}</div>`).join('');
   for (let i = 0; i < first; i++) cells += '<div></div>';
-  for (let d = 1; d <= c.days; d++) {
-    const date = ds(d), w = u.entries[date] || 0;
-    let cls = date > t ? 'future' : (w >= u.dailyGoal ? 'met' : (w > 0 ? 'partial' : 'none'));
+  for (const date of monthDates(m)) {
+    const w = u.entries[date] || 0, g = goalOn(u, date);
+    const met = g.type === 'daily' && g.goal > 0 && w >= g.goal; // weekly goals are judged per week, below the grid
+    let cls = date > t ? 'future' : (met ? 'met' : (w > 0 ? 'partial' : 'none'));
     if (date === t) cls += ' today';
     if (editable && date === S.editDate) cls += ' selected';
     const label = `${dateLabel(date)}: ${w ? words(w) : 'no words'}`;
-    const inner = `<span class="n">${d}</span>${w ? `<span class="w">${shortWords(w)}</span>` : ''}`;
+    const inner = `<span class="n">${dayOfMonth(date)}</span>${w ? `<span class="w">${shortWords(w)}</span>` : ''}`;
     if (editable && date <= t) {
       cells += `<button class="day ${cls}" data-action="pick-date" data-date="${date}" aria-label="${esc(label)}" aria-expanded="${date === S.editDate}" aria-controls="day-editor">${inner}</button>`;
     } else {
@@ -543,10 +667,22 @@ function calendarHTML(u, editable) {
   }
   let below = '';
   if (editable && S.editDate) below = dayEditorHTML(u);
-  else if (editable && dayNum() > 0) below = '<p class="hint">Tap a day to fix its count.</p>';
+  else if (editable && m + '-01' <= t) below = '<p class="hint">Tap a day to fix its count.</p>';
   return `<div class="cal">${cells}</div>
     <div class="legend"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Wrote</span><span><i></i>No words</span><span><i class="l-today"></i>Today</span></div>
-    ${below}`;
+    ${below}
+    ${weeksHTML(record.weekList)}`;
+}
+
+// Weekly goals, one row per week that touches the month.
+function weeksHTML(list) {
+  if (!list.length) return '';
+  const status = { met: 'Goal met', missed: 'Missed', open: 'In progress' };
+  return `<h3 class="weeks-title">Weekly goal</h3>
+    <ul class="weeks">${list.map(w => `
+      <li><div class="row between"><strong>${weekLabel(w.start)}</strong><span class="status ${w.status}">${status[w.status]}</span></div>
+        <div class="count">${fmt(w.words)} of ${words(w.goal)}</div></li>`).join('')}
+    </ul>`;
 }
 
 // Opens under the calendar when you tap a day. Sets that day's total (unlike Add, which adds).
@@ -570,7 +706,42 @@ function dayEditorHTML(u) {
 function meHTML() {
   const u = meUser();
   if (!u) return '<p class="muted">Account not found.</p>';
-  return `${dashboardHTML(u, true)}
+  return monthNavHTML() + dashboardHTML(u, true);
+}
+
+function personHTML() {
+  const u = findUser(S.viewing);
+  if (!u) { S.viewing = null; return groupHTML(); }
+  return `<button class="btn plain" data-action="back">Back to group</button>${monthNavHTML()}${dashboardHTML(u, false)}`;
+}
+
+// ===== Render: settings =====
+function settingsHTML() {
+  const u = meUser();
+  if (!u) return '<p class="muted">Account not found.</p>';
+  const g = goalOn(u, today());
+  const history = u.goals.length > 1 ? `<section class="card">
+      <h2>Goal history</h2>
+      <ul class="entries-list">${u.goals.slice().reverse().map(x =>
+        `<li><span>${goalText(x)}</span><span class="muted small">from ${fullDate(x.from)}</span></li>`).join('')}</ul>
+    </section>` : '';
+  return `<section class="card">
+      <h2>Writing goal</h2>
+      <form id="goal-form" class="stack" novalidate>
+        <div><span class="field-label" id="goal-type-label">Goal type</span>
+          <div class="seg" role="group" aria-labelledby="goal-type-label">
+            <button type="button" data-action="goal-type" data-type="daily" aria-pressed="${g.type === 'daily'}">Daily</button>
+            <button type="button" data-action="goal-type" data-type="weekly" aria-pressed="${g.type === 'weekly'}">Weekly</button>
+          </div></div>
+        <div><label for="goal-words" id="goal-words-label">${goalLabel(g.type)}</label>
+          <input id="goal-words" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${fmt(g.goal)}" aria-describedby="goal-error">
+          <p class="field-error" id="goal-error" hidden></p>
+          <p class="hint" id="goal-hint">${goalHint(u, g.type, g.goal)}</p></div>
+        <button class="btn" type="submit">Save goal</button>
+      </form>
+      <p class="hint" style="margin-top:12px">A new goal counts from today. Earlier days keep the goal you had then, so your record stays honest.</p>
+    </section>
+    ${history}
     <section class="card">
       <h2>Project</h2>
       <form id="profile-form" class="stack">
@@ -578,21 +749,37 @@ function meHTML() {
         <button class="btn secondary" type="submit">Save title</button>
       </form>
     </section>
-    <button class="btn plain" data-action="logout">Log out</button>`;
+    <section class="card">
+      <h2>Account</h2>
+      <p class="muted small" style="margin-bottom:12px">Logged in as ${esc(u.username)}.</p>
+      <button class="btn secondary" data-action="logout">Log out</button>
+    </section>`;
 }
 
-function personHTML() {
-  const u = findUser(S.viewing);
-  if (!u) { S.viewing = null; return groupHTML(); }
-  return `<button class="btn plain" data-action="back">Back to group</button>${dashboardHTML(u, false)}`;
+function goalLabel(type) { return type === 'weekly' ? 'Words per week' : 'Words per day'; }
+function goalType() { const b = $('[data-action="goal-type"][aria-pressed="true"]'); return b ? b.dataset.type : 'daily'; }
+
+// What this month's goal becomes if the new goal starts today.
+function goalHint(u, type, n) {
+  if (!(n >= 1)) return '';
+  const m = currentMonth(), start = cfg().start, from = today() < start ? start : today();
+  const goals = u.goals.filter(x => x.from < from).concat({ from, type, goal: n });
+  return `That makes ${monthName(m)}’s goal ${words(monthGoal({ ...u, goals }, m))}.`;
+}
+
+function updateGoalForm() {
+  const type = goalType();
+  $('#goal-words-label').textContent = goalLabel(type);
+  $('#goal-hint').textContent = goalHint(meUser(), type, parseWords($('#goal-words').value));
 }
 
 // ===== Render: group =====
-function groupStats() {
-  const list = users().map(u => ({ u, st: stats(u) }));
+function groupStats(m) {
+  const cur = m === currentMonth(), t = today();
+  const list = users().map(u => ({ u, st: stats(u, m), sk: cur ? streaks(u) : null, now: cur ? progressOn(u, t) : null }));
   const total = list.reduce((a, x) => a + x.st.total, 0);
   const goal = list.reduce((a, x) => a + x.st.goal, 0);
-  const todayWords = list.reduce((a, x) => a + x.st.todayWords, 0);
+  const todayWords = cur ? list.reduce((a, x) => a + (x.u.entries[t] || 0), 0) : 0;
   return { list, total, goal, todayWords, pct: goal ? Math.floor(total / goal * 100) : 0 };
 }
 
@@ -602,23 +789,29 @@ function sortedList(list) {
 }
 
 function groupHTML() {
-  const g = groupStats();
+  const m = viewMonth(), cur = m === currentMonth(), g = groupStats(m);
   const me = S.data.me.username;
-  const rows = sortedList(g.list).map((x, i) => `
+  const rows = sortedList(g.list).map((x, i) => {
+    const record = recordText(x.st.record, true);
+    const detail = [`${x.st.pct}% of ${fmt(x.st.goal)}.`, record ? `Met ${record}.` : '',
+      cur ? `Streak ${x.sk.current}. ${x.now.label} ${fmt(x.now.done)}.` : `Best streak ${x.st.longest}.`].filter(Boolean).join(' ');
+    return `
     <li><button data-action="view" data-user="${esc(x.u.username)}" class="${x.u.username === me ? 'me' : ''}">
       <span class="rank">${i + 1}</span>
       <span class="name">${esc(x.u.username)}</span>
       <span class="words">${fmt(x.st.total)}</span>
       <span class="bar"><span style="width:${Math.min(100, x.st.pct)}%"></span></span>
-      <span class="detail">${x.st.pct}% of ${fmt(x.st.goal)}. Streak ${x.st.current}. Today ${fmt(x.st.todayWords)}.</span>
-    </button></li>`).join('');
+      <span class="detail">${detail}</span>
+    </button></li>`;
+  }).join('');
 
-  return `${monthEnded() ? summaryHTML(g) : ''}
+  return `${monthNavHTML()}
+  ${monthOver(m) ? summaryHTML(g, m) : ''}
   <section class="card hero">
     <div class="row between who"><h2>Group</h2><button class="btn secondary small" data-action="share-group">Share</button></div>
     <div class="total"><span class="big">${fmt(g.total)}</span><span class="of">of ${fmt(g.goal)} words</span></div>
     <div class="bar"><span style="width:${Math.min(100, g.pct)}%"></span></div>
-    <p class="muted small">${g.pct}% of the combined goal. ${g.list.length} writer${g.list.length === 1 ? '' : 's'}. ${fmt(g.todayWords)} words today.</p>
+    <p class="muted small">${g.pct}% of the combined goal. ${plural(g.list.length, 'writer')}.${cur ? ` ${fmt(g.todayWords)} words today.` : ''}</p>
   </section>
   <section class="card">
     <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">Leaderboard</h2></div>
@@ -631,14 +824,14 @@ function groupHTML() {
   </section>`;
 }
 
-function summaryHTML(g) {
+function summaryHTML(g, m) {
   if (!g.list.length) return '';
   const met = g.list.filter(x => x.st.goal && x.st.total >= x.st.goal).map(x => x.u.username);
   const streak = g.list.slice().sort((a, b) => b.st.longest - a.st.longest)[0];
   const days = g.list.slice().sort((a, b) => b.st.daysWritten - a.st.daysWritten)[0];
   const best = g.list.slice().sort((a, b) => b.st.bestDay - a.st.bestDay)[0];
   return `<section class="card summary">
-    <h2>November summary</h2>
+    <h2>${monthName(m)} summary</h2>
     <dl>
       <div><dt>Group total</dt><dd>${fmt(g.total)} words (${g.pct}% of the combined goal)</dd></div>
       <div><dt>Reached their goal</dt><dd>${met.length ? met.map(esc).join(', ') : 'No one'}</dd></div>
@@ -656,40 +849,36 @@ function adminHTML() {
   if (!S.adminUser || !findUser(S.adminUser)) S.adminUser = list[0].username;
   const u = findUser(S.adminUser);
   const isSelf = u.username === S.data.me.username;
-  const last = lastLoggableDay();
-  if (!S.adminDate || S.adminDate > ds(Math.max(last, 1))) S.adminDate = ds(Math.max(last, 1));
+  const t = today(), start = cfg().start;
+  if (!S.adminDate || S.adminDate > t || S.adminDate < start) S.adminDate = t < start ? start : t;
+  const m = S.adminDate.slice(0, 7);
 
-  const entries = Object.entries(u.entries).sort((a, b) => a[0].localeCompare(b[0]));
+  const entries = Object.entries(u.entries).filter(([date]) => date.startsWith(m)).sort((a, b) => a[0].localeCompare(b[0]));
   const entryRows = entries.length ? entries.map(([date, w]) => `
     <li><span>${dateLabel(date)}: <strong>${fmt(w)}</strong></span>
       <span class="row"><button class="btn secondary small" data-action="admin-edit" data-date="${date}">Edit</button>
       <button class="btn danger small" data-action="admin-delete" data-date="${date}">Delete</button></span></li>`).join('')
     : '<li class="muted">No entries.</li>';
 
-  let dateOptions = '';
-  for (let d = last; d >= 1; d--) {
-    const date = ds(d);
-    dateOptions += `<option value="${date}" ${date === S.adminDate ? 'selected' : ''}>${dateLabel(date)}</option>`;
-  }
-
   return `<section class="card">
       <h2>Admin</h2>
       <label for="ad-user">User</label>
       <select id="ad-user">${list.map(x => `<option value="${esc(x.username)}" ${x.username === u.username ? 'selected' : ''}>${esc(x.username)}</option>`).join('')}</select>
-      <p class="hint">Daily goal ${fmt(u.dailyGoal)}. ${u.projectTitle ? 'Project: ' + esc(u.projectTitle) + '.' : ''}</p>
-    </section>
-    <section class="card">
-      <h2>Entries</h2>
-      <ul class="entries-list">${entryRows}</ul>
+      <p class="hint">Goal: ${goalText(goalOn(u, t))}. ${u.projectTitle ? 'Project: ' + esc(u.projectTitle) + '.' : ''}</p>
     </section>
     <section class="card">
       <h2>Add or change an entry</h2>
-      ${last === 0 ? '<p class="muted">Entries open November 1.</p>' : `
+      ${t < start ? `<p class="muted">Entries open ${shortDate(start)}.</p>` : `
       <form id="admin-entry-form" class="stack">
-        <div><label for="ad-date">Day</label><select id="ad-date">${dateOptions}</select></div>
+        <div><label for="ad-date">Day</label><input id="ad-date" type="date" min="${start}" max="${t}" value="${S.adminDate}" required></div>
         <div><label for="ad-words">Words</label><input id="ad-words" type="number" inputmode="numeric" min="0" max="${cfg().maxDailyWords}" step="1" value="${u.entries[S.adminDate] || ''}" required></div>
         <button class="btn" type="submit">Save entry</button>
       </form>`}
+    </section>
+    <section class="card">
+      <h2>Entries in ${monthLabel(m)}</h2>
+      <ul class="entries-list">${entryRows}</ul>
+      <p class="hint">Pick a day in another month above to see that month.</p>
     </section>
     <section class="card">
       <h2>Reset password</h2>
@@ -708,22 +897,23 @@ function adminHTML() {
 
 // ===== Share =====
 function shareMeText() {
-  const u = meUser(), st = stats(u), c = cfg(), dn = dayNum(), pace = paceToday(u, st);
+  const u = meUser(), t = today(), m = currentMonth(), st = stats(u, m), p = pace(u), now = progressOn(u, t), sk = streaks(u);
   return [
-    `${u.username}: day ${dn} of ${c.days}`,
+    `${u.username}: ${monthName(m)}, day ${dayOfMonth(t)} of ${daysIn(m)}`,
     u.projectTitle ? `Project: ${u.projectTitle}` : null,
     `Total: ${fmt(st.total)} / ${fmt(st.goal)} (${st.pct}%)`,
-    `Today: ${fmt(st.todayWords)} / ${fmt(u.dailyGoal)}`,
-    pace.share ? `Pace: ${pace.share}` : null,
-    `Streak: ${st.current} day${st.current === 1 ? '' : 's'}`
+    `${now.label}: ${fmt(now.done)} / ${fmt(now.g.goal)}`,
+    p.share ? `Pace: ${p.share}` : null,
+    `Streak: ${plural(sk.current, 'day')}`
   ].filter(Boolean).join('\n');
 }
 
 function shareGroupText() {
-  const g = groupStats(), c = cfg();
+  const m = viewMonth(), cur = m === currentMonth(), g = groupStats(m);
+  const head = cur ? `Group: ${monthName(m)}, day ${dayOfMonth(today())} of ${daysIn(m)}` : `Group: ${monthLabel(m)}, final`;
   const lines = sortedList(g.list).map((x, i) =>
-    `${i + 1}. ${x.u.username}: ${fmt(x.st.total)} (${x.st.pct}%), streak ${x.st.current}`);
-  return [`Group: day ${dayNum()} of ${c.days}`, `Total: ${fmt(g.total)} / ${fmt(g.goal)} (${g.pct}%)`, '', ...lines, '', location.href.split('#')[0]].join('\n');
+    `${i + 1}. ${x.u.username}: ${fmt(x.st.total)} (${x.st.pct}%)${cur ? `, streak ${x.sk.current}` : ''}`);
+  return [head, `Total: ${fmt(g.total)} / ${fmt(g.goal)} (${g.pct}%)`, '', ...lines, '', location.href.split('#')[0]].join('\n');
 }
 
 async function share(text) {
@@ -774,18 +964,21 @@ async function addWords() {
     setButtonText('#add-form .btn', 'Add'); // the typed number stays so they can retry
     return;
   }
-  const a = out.added, goal = meUser().dailyGoal;
+  const a = out.added, p = progressOn(meUser(), a.date), goal = p.g.goal;
   let msg;
   if (a.date !== shownDate) msg = `Added ${words(a.words)} to ${dateLabel(a.date)}.`;
-  else if (a.before < goal && a.after >= goal) msg = `Daily goal met! ${fmt(a.after)} of ${fmt(goal)}`;
-  else msg = `Added ${words(a.words)}. Today: ${fmt(a.after)} of ${fmt(goal)}.`;
+  else if (p.done - a.words < goal && p.done >= goal) msg = `${p.g.type === 'weekly' ? 'Weekly' : 'Daily'} goal met! ${fmt(p.done)} of ${fmt(goal)}`;
+  else msg = `Added ${words(a.words)}. ${p.label}: ${fmt(p.done)} of ${fmt(goal)}.`;
   toast(msg, { label: 'Undo', onClick: () => undoAdd(a) });
 }
 
 async function undoAdd(a) {
   try {
     const out = await run('addWords', { words: -a.words });
-    if (out) toast(`Undone. Today: ${fmt(out.added.after)} of ${fmt(meUser().dailyGoal)}.`);
+    if (out) {
+      const p = progressOn(meUser(), out.added.date);
+      toast(`Undone. ${p.label}: ${fmt(p.done)} of ${fmt(p.g.goal)}.`);
+    }
   } catch (_) { /* error already shown */ }
 }
 
@@ -815,6 +1008,25 @@ function closeEditor() {
   if (day) day.focus();
 }
 
+async function saveGoal() {
+  if (S.busy) return;
+  const type = goalType(), n = parseWords($('#goal-words').value);
+  const max = type === 'weekly' ? cfg().maxWeeklyGoal : cfg().maxDailyGoal;
+  let err = '';
+  if (!(n >= 1)) err = 'Enter a whole number of words.';
+  else if (n > max) err = `A ${type} goal can be up to ${fmt(max)} words.`;
+  showFieldError('goal-words', err);
+  if (err) return;
+  const g = goalOn(meUser(), today());
+  if (g.type === type && g.goal === n) { toast('That’s already your goal.'); return; }
+  $('#goal-form button[type=submit]').textContent = 'Saving…';
+  try {
+    await run('setGoal', { type, goal: n }, 'Goal saved. It counts from today.');
+  } catch (_) {
+    setButtonText('#goal-form button[type=submit]', 'Save goal');
+  }
+}
+
 // ===== Events =====
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-action]');
@@ -830,6 +1042,21 @@ document.addEventListener('click', async e => {
     }
     else if (a === 'back') { S.viewing = null; S.tab = 'group'; render(); }
     else if (a === 'sort') { S.sortBy = el.dataset.sort; render(); }
+    else if (a === 'month') {
+      const step = Number(el.dataset.step);
+      const m = step ? shiftMonth(viewMonth(), step) : currentMonth();
+      S.month = m === currentMonth() ? null : m;
+      S.editDate = null;
+      render();
+      // Keep focus on the arrow they pressed, or the other one if it just became disabled.
+      const same = $(`[data-action="month"][data-step="${step}"]`);
+      const back = (same && !same.disabled) ? same : $('.month-nav .step:not(:disabled)');
+      if (back) back.focus();
+    }
+    else if (a === 'goal-type') {
+      document.querySelectorAll('[data-action="goal-type"]').forEach(b => b.setAttribute('aria-pressed', b === el));
+      updateGoalForm();
+    }
     else if (a === 'pick-date') {
       if (S.editDate === el.dataset.date) { closeEditor(); return; }
       S.editDate = el.dataset.date; render();
@@ -845,7 +1072,7 @@ document.addEventListener('click', async e => {
     else if (a === 'share-group') share(shareGroupText());
     else if (a === 'logout') {
       try { await api('logout'); } catch (_) {}
-      setToken(null); S.data = null; S.tab = 'me'; S.viewing = null; S.editDate = null; render();
+      setToken(null); S.data = null; S.tab = 'me'; S.viewing = null; S.month = null; S.editDate = null; render();
     }
     else if (a === 'admin-edit') { S.adminDate = el.dataset.date; render(); $('#ad-words') && $('#ad-words').focus(); }
     else if (a === 'admin-delete') {
@@ -863,17 +1090,15 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const id = e.target.id;
   if (id === 'ad-user') { S.adminUser = e.target.value; render(); }
-  else if (id === 'ad-date') { S.adminDate = e.target.value; render(); }
+  else if (id === 'ad-date') {
+    // Typing a date fires change for partial years like 0002, so ignore anything out of range.
+    const v = e.target.value;
+    if (v && v >= cfg().start && v <= today()) { S.adminDate = v; render(); }
+  }
 });
 
 document.addEventListener('input', e => {
-  if (e.target.id === 'rg-goal') {
-    const n = parseInt(e.target.value, 10);
-    const days = S.info.config.days;
-    $('#rg-month').textContent = n > 0
-      ? `Monthly goal: ${fmt(n * days)} words. Your goal can’t be changed after you register.`
-      : 'Your goal can’t be changed after you register.';
-  }
+  if (e.target.id === 'goal-words') updateGoalForm();
 });
 
 document.addEventListener('keydown', e => {
@@ -903,6 +1128,7 @@ document.addEventListener('submit', async e => {
     }
     else if (id === 'add-form') await addWords();
     else if (id === 'day-form') await saveDay();
+    else if (id === 'goal-form') await saveGoal();
     else if (id === 'profile-form') {
       await run('updateProfile', { projectTitle: $('#pf-title').value }, 'Title saved.');
     }

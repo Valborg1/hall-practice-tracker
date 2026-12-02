@@ -1,4 +1,4 @@
-# November Word Tracker: setup
+# Word Tracker: setup
 
 Two parts:
 
@@ -12,7 +12,7 @@ Two parts:
 3. Delete the starter code in `Code.gs` and paste in the contents of this repo's `Code.gs`.
 4. Check the settings at the top of the file. The time zone is set to `America/Chicago` (Central Time). Change it if your group is in a different time zone.
 5. Click **Save**.
-6. In the function dropdown at the top, select `setup` and click **Run**. Approve the permission prompts. This creates the Users, Entries, and Sessions tabs in your sheet.
+6. In the function dropdown at the top, select `setup` and click **Run**. Approve the permission prompts. This creates the Users, Entries, Sessions, and Goals tabs in your sheet.
 7. Click **Deploy > New deployment**.
    - Type: **Web app**
    - Execute as: **Me**
@@ -40,16 +40,18 @@ Register before you share the link, so no one else can take your username.
 
 ## 4. Share it
 
-Pin the page link in the WhatsApp group. People can register through **November 1**. After that, registration closes.
+Pin the page link in the WhatsApp group. People can register through **November 1** (`REGISTRATION_DEADLINE` in `Code.gs`). After that, registration closes.
 
-## Testing before November 1
+The tracker keeps running month after month from `START_DATE` (November 1, 2026). Every page opens on the current month, and the arrows at the top step back through earlier months.
 
-Entries can only be logged for November dates up to today, so logging is blocked until November 1. To test early:
+## Testing with a different date
 
-1. In `Code.gs`, set `FAKE_TODAY = '2026-11-05'` (any November date).
+Entries can be logged for any day from `START_DATE` up to today. To see how the page looks on another day:
+
+1. In `Code.gs`, set `FAKE_TODAY = '2026-12-05'` (any date on or after `START_DATE`).
 2. Publish the change: **Deploy > Manage deployments > Edit (pencil icon) > Version: New version > Deploy**. The URL stays the same.
 3. Test on the page.
-4. When done, delete the test rows from the **Users**, **Entries**, and **Sessions** tabs (keep the header row), set `FAKE_TODAY = ''`, and publish a new version again.
+4. When done, delete the test rows from the **Users**, **Entries**, **Sessions**, and **Goals** tabs (keep the header row), set `FAKE_TODAY = ''`, and publish a new version again.
 
 Any edit to `Code.gs` only takes effect after you publish a new version this way.
 
@@ -59,4 +61,5 @@ Any edit to `Code.gs` only takes effect after you publish a new version this way
 - There's no email, so forgotten passwords are reset from the Admin tab.
 - The Google Sheet is the full record. You can open it anytime to check or back up the data. If you edit it directly, keep dates in `2026-11-05` format.
 - Free GitHub Pages repositories are public, so the backend URL is visible in the code. Every action except registering requires a login, and registration closes after November 1.
-- Daily goals can't be changed after registering. The monthly goal is the daily goal × 30.
+- Everyone sets a daily or weekly goal on the **Settings** tab. A change counts from the day it's made, so earlier days and months keep the goal that applied then. The **Goals** tab in the sheet holds each change; the goal someone registered with stays in **Users**.
+- A month's goal is the sum of each day's goal. A weekly goal counts as a seventh of itself per day, so 7,000 a week makes a 31-day month 31,000. Weeks run Sunday to Saturday.
