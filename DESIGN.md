@@ -83,7 +83,7 @@ Dark mode follows `prefers-color-scheme`; every token above has a dark value.
   - A day with words adds 1, Sundays included.
   - A Sunday without words is a rest day: it neither breaks nor extends the streak.
   - A missed Monday–Saturday uses a **Streak Saver** if there's a streak going (a Saver keeps the streak alive but doesn't add to it). With no Savers left, or no streak to save, the streak ends.
-  - Everyone starts with 3 Streak Savers. Every 6 days written earns 1 more, up to 12 banked. Profile explains the rules and shows your count and your longest streak ever; the Streak box and the leaderboard show everyone's count.
+  - Everyone starts with 3 Streak Savers. Every 6 days written earns 1 more, up to 12 banked. On Dec 6, 2026 (the launch), anyone below 3 was topped up to 3; anyone above kept theirs. Profile explains the rules and shows your count and your longest streak ever; the Streak box and the leaderboard show everyone's count.
   - Not having logged today yet keeps the current streak alive.
   - A past month's Best streak counts only that month's days, under the same rules.
 - **Saving:** the button reads "Adding…" or "Saving…" and every button is disabled while a request runs. On error the typed value stays and a toast explains.

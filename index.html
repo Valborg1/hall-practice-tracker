@@ -281,6 +281,9 @@ const QUOTES = [
 const SAVER_START = 3;
 const SAVER_EVERY = 6;
 const SAVER_CAP = 12;
+// Savers launched on this day. November's misses had already used up everyone's starting savers,
+// so anyone below SAVER_START was topped back up to it here. Anyone above kept what they had.
+const SAVER_TOP_UP = '2026-12-06';
 
 const TOKEN_KEY = 'nano_tracker_token';
 const S = {
@@ -479,6 +482,7 @@ function stats(u, m) {
 // - A Sunday without words is a rest day: it neither breaks nor extends the streak.
 // - A missed weekday spends a Streak Saver if there's a streak to save. Otherwise the streak ends.
 // - Today never breaks a streak, since there's still time to write.
+// - On SAVER_TOP_UP, anyone with fewer than SAVER_START savers is topped up to it.
 // status maps each date up to today to wrote, rest, saved, missed or open (today, no words yet).
 const streakCache = new WeakMap(); // keyed by user object, so fresh data from the server starts over
 function streaks(u) {
@@ -486,6 +490,7 @@ function streaks(u) {
   const t = today(), status = {};
   let current = 0, longest = 0, savers = SAVER_START, written = 0;
   for (let d = cfg().start; d <= t; d = addDays(d, 1)) {
+    if (d === SAVER_TOP_UP) savers = Math.max(savers, SAVER_START);
     if ((u.entries[d] || 0) > 0) {
       status[d] = 'wrote';
       current++; longest = Math.max(longest, current);
@@ -779,7 +784,7 @@ function profileHTML() {
       <p>You have <strong>${plural(streaks(u).savers, 'Streak Saver')}</strong>. Your longest streak is <strong>${plural(streaks(u).longest, 'day')}</strong>.</p>
       <ul class="rules">
         <li>Sundays are rest days. Skipping one never breaks your streak, and writing on one adds to it.</li>
-        <li>Every ${SAVER_EVERY} days you write earns a Streak Saver, up to ${SAVER_CAP}. Everyone started with ${SAVER_START}.</li>
+        <li>Every ${SAVER_EVERY} days you write earns a Streak Saver, up to ${SAVER_CAP}. On ${shortDate(SAVER_TOP_UP)}, everyone was given at least ${SAVER_START}.</li>
         <li>Miss any other day and a Streak Saver is used automatically, so your streak carries on. They’re only used when you have a streak going.</li>
       </ul>
     </section>
