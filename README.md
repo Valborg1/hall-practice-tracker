@@ -71,5 +71,6 @@ Any edit to `Code.gs` only takes effect after you publish a new version this way
 - There's no email, so forgotten passwords are reset from the Admin tab.
 - The Google Sheet is the full record. You can open it anytime to check or back up the data. If you edit it directly, keep dates in `2026-11-05` format.
 - Free GitHub Pages repositories are public, so the backend URL is visible in the code. Every action except registering requires a login, and registration closes after November 1.
-- Everyone sets a daily or weekly goal on the **Settings** tab. A change counts from the day it's made, so earlier days and months keep the goal that applied then. The **Goals** tab in the sheet holds each change; the goal someone registered with stays in **Users**.
+- Everyone sets a daily or weekly goal on the **Profile** tab. A change counts from the day it's made, so earlier days and months keep the goal that applied then. The **Goals** tab in the sheet holds each change; the goal someone registered with stays in **Users**.
+- Streaks forgive Sundays (rest days) and use Streak Savers to cover other missed days. Everyone starts with 3, earns 1 for every 6 days written, and can hold up to 12. The numbers are `SAVER_START`, `SAVER_EVERY` and `SAVER_CAP` near the top of the script in `index.html`. Streaks are worked out from the entries, so changing these only needs a push, not an Apps Script update.
 - A month's goal is the sum of each day's goal. A weekly goal counts as a seventh of itself per day, so 7,000 a week makes a 31-day month 31,000. Weeks run Sunday to Saturday.

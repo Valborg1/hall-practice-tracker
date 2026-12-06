@@ -125,12 +125,16 @@ button.day { cursor: pointer; }
 .day.partial { background: var(--blue-light); border-color: var(--blue-light); }
 .day.met { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .day.future { background: transparent; border-style: dashed; color: var(--ink-soft); }
+.day.rest { background: var(--paper); color: var(--ink-soft); }
+.day.saved { border: 2px solid var(--blue-mid); color: var(--blue); }
 .day.today { box-shadow: 0 0 0 2px var(--gold); }
 .day.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 0.8125rem; color: var(--ink-soft); }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid var(--rule); }
 .legend .l-partial { background: var(--blue-light); border-color: var(--blue-light); }
 .legend .l-met { background: var(--blue); border-color: var(--blue); }
+.legend .l-rest { background: var(--paper); }
+.legend .l-saved { border: 2px solid var(--blue-mid); }
 .legend .l-today { box-shadow: 0 0 0 2px var(--gold); border-color: transparent; }
 .day-editor { margin-top: 14px; padding: 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .day-editor input[type=text] { background: var(--sheet); }
@@ -141,6 +145,9 @@ button.day { cursor: pointer; }
 .weeks .count { font-size: 0.875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .weeks .status { font-size: 0.875rem; color: var(--ink-soft); }
 .weeks .status.met { color: var(--blue); font-weight: 700; }
+
+.rules { margin: 10px 0 0; padding-left: 20px; font-size: 0.875rem; color: var(--ink-soft); }
+.rules li + li { margin-top: 6px; }
 
 /* ===== Month switcher ===== */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
@@ -269,6 +276,11 @@ const QUOTES = [
   ['Rome was not built in a day.', 'Proverb'],
   ['Let us, then, be up and doing, with a heart for any fate.', 'Henry Wadsworth Longfellow, “A Psalm of Life”']
 ];
+
+// Streak Savers: everyone starts with SAVER_START, earns one per SAVER_EVERY days written, and holds at most SAVER_CAP.
+const SAVER_START = 3;
+const SAVER_EVERY = 6;
+const SAVER_CAP = 12;
 
 const TOKEN_KEY = 'nano_tracker_token';
 const S = {
@@ -444,12 +456,15 @@ function recordText(r, short) {
 // ===== Stats =====
 function stats(u, m) {
   const t = today(), dates = monthDates(m);
-  const goal = monthGoal(u, m);
+  const goal = monthGoal(u, m), status = streaks(u).status;
+  // longest counts only this month's days, under the same rules as the running streak.
   let total = 0, daysWritten = 0, bestDay = 0, bestDate = null, longest = 0, run = 0;
   for (const date of dates) {
     const w = u.entries[date] || 0;
     total += w;
-    if (w > 0) { daysWritten++; run++; longest = Math.max(longest, run); } else run = 0;
+    if (w > 0) daysWritten++;
+    if (status[date] === 'wrote') { run++; longest = Math.max(longest, run); }
+    else if (status[date] === 'missed') run = 0;
     if (w > bestDay) { bestDay = w; bestDate = date; }
   }
   const daysLeft = t < dates[0] ? dates.length : (t > lastDay(m) ? 0 : dates.length - dayOfMonth(t) + 1);
@@ -459,16 +474,31 @@ function stats(u, m) {
   return { goal, total, pct, daysWritten, bestDay, bestDate, longest, daysLeft, remaining, needed, record: goalRecord(u, m) };
 }
 
-// Streaks run across months. Not having logged today yet keeps the current streak alive.
+// Streaks run across months, walked day by day from the start:
+// - A day with words adds 1. Every SAVER_EVERY of them earns a Streak Saver, up to SAVER_CAP.
+// - A Sunday without words is a rest day: it neither breaks nor extends the streak.
+// - A missed weekday spends a Streak Saver if there's a streak to save. Otherwise the streak ends.
+// - Today never breaks a streak, since there's still time to write.
+// status maps each date up to today to wrote, rest, saved, missed or open (today, no words yet).
+const streakCache = new WeakMap(); // keyed by user object, so fresh data from the server starts over
 function streaks(u) {
-  const t = today(), start = cfg().start;
-  let longest = 0, run = 0;
-  for (let d = start; d <= t; d = addDays(d, 1)) {
-    if ((u.entries[d] || 0) > 0) { run++; longest = Math.max(longest, run); } else run = 0;
+  if (streakCache.has(u)) return streakCache.get(u);
+  const t = today(), status = {};
+  let current = 0, longest = 0, savers = SAVER_START, written = 0;
+  for (let d = cfg().start; d <= t; d = addDays(d, 1)) {
+    if ((u.entries[d] || 0) > 0) {
+      status[d] = 'wrote';
+      current++; longest = Math.max(longest, current);
+      if (++written % SAVER_EVERY === 0 && savers < SAVER_CAP) savers++;
+    }
+    else if (toDate(d).getDay() === 0) status[d] = 'rest';
+    else if (d === t) status[d] = 'open';
+    else if (current > 0 && savers > 0) { status[d] = 'saved'; savers--; }
+    else { status[d] = 'missed'; current = 0; }
   }
-  let current = 0;
-  for (let d = (u.entries[t] || 0) > 0 ? t : addDays(t, -1); d >= start && (u.entries[d] || 0) > 0; d = addDays(d, -1)) current++;
-  return { current, longest };
+  const out = { current, longest, savers, status };
+  streakCache.set(u, out);
+  return out;
 }
 
 // Pace is about today only, or this week for a weekly goal. Needed / day covers the month.
@@ -505,7 +535,7 @@ function render() {
   if (S.viewing) html = personHTML();
   else if (S.tab === 'me') html = meHTML();
   else if (S.tab === 'group') html = groupHTML();
-  else if (S.tab === 'settings') html = settingsHTML();
+  else if (S.tab === 'profile') html = profileHTML();
   else if (S.tab === 'admin' && S.data.me.isAdmin) html = adminHTML();
   else html = meHTML();
   $('#main').innerHTML = html;
@@ -521,7 +551,7 @@ function renderHeader() {
 }
 
 function renderTabs() {
-  const tabs = [['me', 'My progress'], ['group', 'Group'], ['settings', 'Settings']];
+  const tabs = [['me', 'My progress'], ['group', 'Group'], ['profile', 'Profile']];
   if (S.data.me.isAdmin) tabs.push(['admin', 'Admin']);
   $('#tabs-inner').classList.toggle('four', tabs.length === 4);
   $('#tabs-inner').innerHTML = tabs.map(([id, label]) =>
@@ -569,7 +599,7 @@ function authHTML() {
       <div><label for="rg-pass">Password</label><input id="rg-pass" type="password" autocomplete="new-password" minlength="6" required>
         <p class="hint">At least 6 characters. Don’t reuse a password from another site.</p></div>
       <div><label for="rg-goal">Daily word goal</label><input id="rg-goal" type="number" inputmode="numeric" min="1" max="${max}" step="1" required>
-        <p class="hint">You can change it, or switch to a weekly goal, in Settings.</p></div>
+        <p class="hint">You can change it, or switch to a weekly goal, in Profile.</p></div>
       <div><label for="rg-title">Project title (optional)</label><input id="rg-title" type="text" maxlength="80"></div>
       <button class="btn block" type="submit">Create account</button>
     </form></section>`;
@@ -595,7 +625,7 @@ function dashboardHTML(u, editable) {
     boxes = `
     <div class="stat"><div class="label">${p.label}</div><div class="value ${p.cls || ''}">${p.value}</div><div class="sub">${p.sub}</div></div>
     <div class="stat"><div class="label">Needed / day</div>${needed}</div>
-    <div class="stat"><div class="label">Streak</div><div class="value">${plural(sk.current, 'day')}</div><div class="sub">longest ${sk.longest}</div></div>`;
+    <div class="stat"><div class="label">Streak</div><div class="value">${plural(sk.current, 'day')}</div><div class="sub">${plural(sk.savers, 'saver')}</div></div>`;
   } else {
     boxes = `
     <div class="stat"><div class="label">Wrote on</div><div class="value">${plural(st.daysWritten, 'day')}</div><div class="sub">of ${daysIn(m)}</div></div>
@@ -647,18 +677,20 @@ function todayHTML(u, editable) {
 }
 
 function calendarHTML(u, m, record, editable) {
-  const t = today();
+  const t = today(), status = streaks(u).status;
   const first = toDate(m + '-01').getDay();
   let cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow" aria-hidden="true">${d.slice(0, 1)}</div>`).join('');
   for (let i = 0; i < first; i++) cells += '<div></div>';
   for (const date of monthDates(m)) {
-    const w = u.entries[date] || 0, g = goalOn(u, date);
+    const w = u.entries[date] || 0, g = goalOn(u, date), s = status[date];
     const met = g.type === 'daily' && g.goal > 0 && w >= g.goal; // weekly goals are judged per week, below the grid
-    let cls = date > t ? 'future' : (met ? 'met' : (w > 0 ? 'partial' : 'none'));
+    let cls = date > t ? 'future' : (met ? 'met' : (w > 0 ? 'partial' : (s === 'rest' || s === 'saved' ? s : 'none')));
     if (date === t) cls += ' today';
     if (editable && date === S.editDate) cls += ' selected';
-    const label = `${dateLabel(date)}: ${w ? words(w) : 'no words'}`;
-    const inner = `<span class="n">${dayOfMonth(date)}</span>${w ? `<span class="w">${shortWords(w)}</span>` : ''}`;
+    const note = s === 'rest' ? 'rest day' : (s === 'saved' ? 'no words, kept by a Streak Saver' : 'no words');
+    const label = `${dateLabel(date)}: ${w ? words(w) : note}`;
+    const small = w ? shortWords(w) : (s === 'rest' ? 'Rest' : (s === 'saved' ? 'Saved' : ''));
+    const inner = `<span class="n">${dayOfMonth(date)}</span>${small ? `<span class="w">${small}</span>` : ''}`;
     if (editable && date <= t) {
       cells += `<button class="day ${cls}" data-action="pick-date" data-date="${date}" aria-label="${esc(label)}" aria-expanded="${date === S.editDate}" aria-controls="day-editor">${inner}</button>`;
     } else {
@@ -669,7 +701,7 @@ function calendarHTML(u, m, record, editable) {
   if (editable && S.editDate) below = dayEditorHTML(u);
   else if (editable && m + '-01' <= t) below = '<p class="hint">Tap a day to fix its count.</p>';
   return `<div class="cal">${cells}</div>
-    <div class="legend"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Wrote</span><span><i></i>No words</span><span><i class="l-today"></i>Today</span></div>
+    <div class="legend"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Wrote</span><span><i></i>No words</span><span><i class="l-rest"></i>Rest</span><span><i class="l-saved"></i>Saved</span><span><i class="l-today"></i>Today</span></div>
     ${below}
     ${weeksHTML(record.weekList)}`;
 }
@@ -715,8 +747,8 @@ function personHTML() {
   return `<button class="btn plain" data-action="back">Back to group</button>${monthNavHTML()}${dashboardHTML(u, false)}`;
 }
 
-// ===== Render: settings =====
-function settingsHTML() {
+// ===== Render: profile =====
+function profileHTML() {
   const u = meUser();
   if (!u) return '<p class="muted">Account not found.</p>';
   const g = goalOn(u, today());
@@ -742,6 +774,15 @@ function settingsHTML() {
       <p class="hint" style="margin-top:12px">A new goal counts from today. Earlier days keep the goal you had then, so your record stays honest.</p>
     </section>
     ${history}
+    <section class="card">
+      <h2>Streaks</h2>
+      <p>You have <strong>${plural(streaks(u).savers, 'Streak Saver')}</strong>. Your longest streak is <strong>${plural(streaks(u).longest, 'day')}</strong>.</p>
+      <ul class="rules">
+        <li>Sundays are rest days. Skipping one never breaks your streak, and writing on one adds to it.</li>
+        <li>Every ${SAVER_EVERY} days you write earns a Streak Saver, up to ${SAVER_CAP}. Everyone started with ${SAVER_START}.</li>
+        <li>Miss any other day and a Streak Saver is used automatically, so your streak carries on. They’re only used when you have a streak going.</li>
+      </ul>
+    </section>
     <section class="card">
       <h2>Project</h2>
       <form id="profile-form" class="stack">
@@ -794,7 +835,7 @@ function groupHTML() {
   const rows = sortedList(g.list).map((x, i) => {
     const record = recordText(x.st.record, true);
     const detail = [`${x.st.pct}% of ${fmt(x.st.goal)}.`, record ? `Met ${record}.` : '',
-      cur ? `Streak ${x.sk.current}. ${x.now.label} ${fmt(x.now.done)}.` : `Best streak ${x.st.longest}.`].filter(Boolean).join(' ');
+      cur ? `Streak ${x.sk.current}. ${plural(x.sk.savers, 'Streak Saver')}. ${x.now.label} ${fmt(x.now.done)}.` : `Best streak ${x.st.longest}.`].filter(Boolean).join(' ');
     return `
     <li><button data-action="view" data-user="${esc(x.u.username)}" class="${x.u.username === me ? 'me' : ''}">
       <span class="rank">${i + 1}</span>
@@ -904,7 +945,7 @@ function shareMeText() {
     `Total: ${fmt(st.total)} / ${fmt(st.goal)} (${st.pct}%)`,
     `${now.label}: ${fmt(now.done)} / ${fmt(now.g.goal)}`,
     p.share ? `Pace: ${p.share}` : null,
-    `Streak: ${plural(sk.current, 'day')}`
+    `Streak: ${plural(sk.current, 'day')} (${plural(sk.savers, 'Streak Saver')})`
   ].filter(Boolean).join('\n');
 }
 

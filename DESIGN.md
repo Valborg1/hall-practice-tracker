@@ -40,7 +40,7 @@ Dark mode follows `prefers-color-scheme`; every token above has a dark value.
 
 - One centred column, `max-width: 560px`, 16px side padding.
 - Cards: `--sheet`, 1px `--rule` border, 12px radius, 18px padding, 14px apart.
-- A fixed bottom tab bar (My progress / Group / Settings, plus Admin for the admin). The admin's four-tab bar uses 0.8125rem labels so they fit on one line from 360px. The page reserves room for it, including `scroll-padding-bottom` so focused fields aren't hidden behind it.
+- A fixed bottom tab bar (My progress / Group / Profile, plus Admin for the admin). The admin's four-tab bar uses 0.8125rem labels so they fit on one line from 360px. The page reserves room for it, including `scroll-padding-bottom` so focused fields aren't hidden behind it.
 
 ## Components
 
@@ -52,8 +52,8 @@ Dark mode follows `prefers-color-scheme`; every token above has a dark value.
 | Today section | `.hero-today` | Divider, "Today" (or "This week" for a weekly goal) / "Goal met" with "640 of 1,667", a 6px bar (`.bar.gold` once met), and on your own page the Add form. |
 | Add row | `.quick` | Input and button side by side at every width; both 48px tall; button min 96px wide. |
 | Progress bar | `.bar` / `.bar.gold` | Decorative (`aria-hidden`); the text next to it carries the meaning. |
-| Stats | `.stats.three` | Three equal boxes. Current month: Pace (or This week), Needed / day, Streak. Past month: Wrote on, Best day, Best streak. Every label, value and sub-line fits on one line at 320px; below 360px the boxes use 8px side padding and 0.75rem labels. |
-| Calendar | `.cal`, `.day` | States: `none`, `partial` (wrote), `met` (daily goals only), `future` (dashed), `today` (gold ring), `selected` (ink outline). Days up to today are buttons on your own page, in any month. |
+| Stats | `.stats.three` | Three equal boxes. Current month: Pace (or This week), Needed / day, Streak (sub-line "3 savers"). Past month: Wrote on, Best day, Best streak. Every label, value and sub-line fits on one line at 320px; below 360px the boxes use 8px side padding and 0.75rem labels. |
+| Calendar | `.cal`, `.day` | States: `none`, `partial` (wrote), `met` (daily goals only), `rest` (a Sunday without words: `--paper` fill, "Rest"), `saved` (a missed day covered by a Streak Saver: 2px `--blue-mid` border, "Saved"), `future` (dashed), `today` (gold ring), `selected` (ink outline). The legend lists every state. Days up to today are buttons on your own page, in any month. |
 | Weekly goal list | `.weeks` | Under the calendar when the month has weekly-goal days. One row per Sunday–Saturday week: dates, "Goal met" (`--blue`, bold) / "Missed" / "In progress", and "3,200 of 7,000 words". |
 | Day editor | `.day-editor` | Opens under the calendar for the tapped day. Sets that day's total. Escape or Close returns focus to the day. |
 | Buttons | `.btn` + `secondary`, `danger`, `plain`, `small`, `block` | Min 44px tall (36px for `small`, used only in dense lists). |
@@ -63,10 +63,10 @@ Dark mode follows `prefers-color-scheme`; every token above has a dark value.
 
 ## Patterns
 
-- **Forms:** every input has a visible `<label>` (or `.field-label` for a group of buttons); placeholders are never the only label. The word-count fields on My progress (Add box, day editor) and the goal field in Settings are `type="text" inputmode="numeric"` and accept commas and spaces ("1,200"). The registration goal and the Admin entry box are still `type="number"`; the Admin day is `type="date"`.
+- **Forms:** every input has a visible `<label>` (or `.field-label` for a group of buttons); placeholders are never the only label. The word-count fields on My progress (Add box, day editor) and the goal field in Profile are `type="text" inputmode="numeric"` and accept commas and spaces ("1,200"). The registration goal and the Admin entry box are still `type="number"`; the Admin day is `type="date"`.
 - **Adding vs setting:** the Add box adds this session's words to today. Only the calendar day editor sets a day's total.
 - **Months:** every page opens on the current month. Past months swap the Today section and Pace for a final result ("Reached November’s goal." or "Finished at 81% of November’s goal.").
-- **Goals:** daily or weekly, set in Settings. A change counts from today; setting it again the same day replaces that day's change. Settings lists the goal history.
+- **Goals:** daily or weekly, set in Profile. A change counts from today; setting it again the same day replaces that day's change. Profile lists the goal history.
   - A month's goal adds up each day's target. A weekly goal counts as a seventh of itself per day, so 7,000 a week makes a 31-day month 31,000.
   - Weeks run Sunday to Saturday and can cross months; a week's words include days in both. A week is judged against the goal in effect on its last day (or today, for the current week), and is listed in each month where at least one of its days had a weekly goal.
   - The goal record reads "met on 12 of 14 days" or "met in 1 of 2 weeks". Today, and the current week, count only once they're met.
@@ -79,8 +79,14 @@ Dark mode follows `prefers-color-scheme`; every token above has a dark value.
   | Exactly at the goal | Pace / This week | Done (`--blue`) | goal met |
   | Past the goal | Pace / This week | +113 (`--blue`) | over goal |
 
-- **Streaks** run across months. Not having logged today yet keeps the current streak alive.
+- **Streaks** run across months and are worked out from the entries, walking each day from the start date, so editing an old day recalculates everything after it.
+  - A day with words adds 1, Sundays included.
+  - A Sunday without words is a rest day: it neither breaks nor extends the streak.
+  - A missed Monday–Saturday uses a **Streak Saver** if there's a streak going (a Saver keeps the streak alive but doesn't add to it). With no Savers left, or no streak to save, the streak ends.
+  - Everyone starts with 3 Streak Savers. Every 6 days written earns 1 more, up to 12 banked. Profile explains the rules and shows your count and your longest streak ever; the Streak box and the leaderboard show everyone's count.
+  - Not having logged today yet keeps the current streak alive.
+  - A past month's Best streak counts only that month's days, under the same rules.
 - **Saving:** the button reads "Adding…" or "Saving…" and every button is disabled while a request runs. On error the typed value stays and a toast explains.
 - **Undo over confirmation** for quick, reversible actions (Add). Use `confirm()` only for deleting entries or users.
 - **Goal met:** the message "Daily goal met! 1,780 of 1,667" (or "Weekly goal met!"), the Today bar turns gold, and the row reads "Goal met" for the rest of the day or week.
-- **Copy:** short and plain, in sentence case. The app's name, **Word Tracker**, is the one exception: always title case. Numbers use thousands separators. Use the curly apostrophe (’).
+- **Copy:** short and plain, in sentence case. The exceptions are the app's name, **Word Tracker**, and **Streak Saver**: always title case. The Streak box shortens it to "savers" for space. Numbers use thousands separators. Use the curly apostrophe (’).
