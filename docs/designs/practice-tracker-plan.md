@@ -14,7 +14,7 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 | P4 | **One account belongs to one class.** Next term the student signs up again. Usernames are unique across the app, ignoring case. |
 | P5 | **A class is active until its end date has passed**, so upcoming classes count as active. A class is inactive once its end date is past. Admins can edit the dates. There's no manual archive. |
 | P6 | **Admins:** every admin sees every class. Admins are created **only from the Sheet menu** "Practice Tracker > Set admin login". The README says to run it from the Sheet, not the script editor, and that every Sheet editor can run it, so share the Sheet only with admins. Admins are removed by deleting their row. |
-| P7 | The report is a **real .xlsx file** built in the browser with SheetJS. A **pinned copy lives in the repo** (`vendor/xlsx.full.min.js`, served from the same origin) and loads only when Download is clicked (OV8). |
+| P7 | The report is a **real .xlsx file** built in the browser. **Changed during the build (2026-12-06):** SheetJS Community Edition can't write bold cells, so a small dependency-free writer (`xlsx-writer.js`, about 150 lines, with tests) replaces the vendored SheetJS. It still loads only when Download is clicked, from the same origin. |
 | P8 | **No rest days.** Every day counts the same. |
 | 1A | **Scoping is done on the server.** A student's `state` contains only their own data. Admins get `classes` (the list) and `classData(id)` (one class). Every action checks role and class. |
 | 2A | **The math moves to `logic.js`:** pure functions for dates, goals, streaks, stats and report rows. `index.html` loads it, and Node tests import it. |
@@ -41,7 +41,7 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
   │   ├─ logic.js  pure: parseDuration, goalOn,  │
   │   │  recordStart, weekGoal, periods, streak, │
   │   │  stats, reportRows  (also used by tests) │
-  │   └─ vendor/xlsx.full.min.js  (lazy, pinned) │
+  │   └─ xlsx-writer.js  (lazy, same origin)     │
   └───────────────┬──────────────────────────────┘
                   │ POST {action, token, ...}  (text/plain, no CORS preflight)
                   ▼
@@ -293,7 +293,9 @@ tests/
   logic.test.js         parseDuration, goalOn, recordStart, weekGoal, periods, streak,
                         stats, reportRows
   server.test.js        every action × role, validation, date windows, locking
-package.json            {"scripts":{"test":"node --test tests/"}}   no dependencies
+package.json            {"scripts":{"test":"node --test \"tests/*.test.js\""}}   no dependencies
+  xlsx-writer.test.js   the zip is valid, bold frozen header, numbers stay numbers
+  dev-server.js         `npm run dev`: the page plus Code.gs on the fake Sheet with demo data
 ```
 
 Must-have cases:
@@ -387,17 +389,17 @@ A and B run in parallel. C and D follow in that order.
 
 ## Implementation tasks
 
-- [ ] **T1 (P1)**: `logic.js`. Extract the date, goal and stats helpers, then write `parseDuration`, `recordStart`, `weekGoal`, segments, `periods`, `streak` and `reportRows` to the rules above. Verify with `node --test`.
-- [ ] **T2 (P1)**: `tests/fake-apps-script.js` (settable clock, Date and Number cells, lock order, fake `getUi`) and `server.test.js`. Verify with `node --test`.
-- [ ] **T3 (P1)**: `Code.gs`. Classes sheet, roles, header-based columns, `now()`, `classByCode`, the reworked `register` (`joined`, first Goals row, name hint), scoped `state`/`classes`/`classData`, class create and update, class-window checks, minutes limits, `setGoal` timing, `changePassword`, the lock rules, and the `onOpen` menu with `setAdminLogin`.
-- [ ] **T4 (P1)**: `index.html` student side. Join link pre-fill and the logged-in prompt, sign-up with the class preview and goal type, the hours + minutes Add row (D2) with the echo, the first-day card, the goal-met moment (D3), the at-risk line (D5), read-only after the class ends with the final card, Profile (pending goal change, type-switch warning, Voice part, Change password), and the refetch on date rollover.
-- [ ] **T5 (P1)**: `index.html` admin side. Classes list with the inactive toggle, New and Edit class, copy join link, class roster with Needs-a-nudge sort, phone rows and a laptop table (D2A, D8), empty states, student detail with tools, Profile with Change password.
-- [ ] **T6 (P2)**: xlsx export. Vendor a pinned `xlsx.full.min.js`, lazy-load it, build the Summary and Daily log sheets from `reportRows`, handle load failure.
-- [ ] **T7 (P2)**: full conversion. Music and singing quotes, copy, `STUDIO_NAME` (D9), the Voice part picker (D4), removing Savers, rest days, Group and Share, and a new `TOKEN_KEY`. Reset `API_URL` to the placeholder until the new deployment exists.
-- [ ] **T8 (P2)**: README (fresh Sheet, confirm `TIME_ZONE`, new Apps Script deployment, the Sheet menu admin setup with the editor warning, sharing a class link) and a rewritten DESIGN.md (Warm studio tokens for light and dark, the type and numeral rule, components, states, copy voice).
+- [x] **T1 (P1)**: `logic.js`. Extract the date, goal and stats helpers, then write `parseDuration`, `recordStart`, `weekGoal`, segments, `periods`, `streak` and `reportRows` to the rules above. Verify with `node --test`.
+- [x] **T2 (P1)**: `tests/fake-apps-script.js` (settable clock, Date and Number cells, lock order, fake `getUi`) and `server.test.js`. Verify with `node --test`.
+- [x] **T3 (P1)**: `Code.gs`. Classes sheet, roles, header-based columns, `now()`, `classByCode`, the reworked `register` (`joined`, first Goals row, name hint), scoped `state`/`classes`/`classData`, class create and update, class-window checks, minutes limits, `setGoal` timing, `changePassword`, the lock rules, and the `onOpen` menu with `setAdminLogin`.
+- [x] **T4 (P1)**: `index.html` student side. Join link pre-fill and the logged-in prompt, sign-up with the class preview and goal type, the hours + minutes Add row (D2) with the echo, the first-day card, the goal-met moment (D3), the at-risk line (D5), read-only after the class ends with the final card, Profile (pending goal change, type-switch warning, Voice part, Change password), and the refetch on date rollover.
+- [x] **T5 (P1)**: `index.html` admin side. Classes list with the inactive toggle, New and Edit class, copy join link, class roster with Needs-a-nudge sort, phone rows and a laptop table (D2A, D8), empty states, student detail with tools, Profile with Change password.
+- [x] **T6 (P2)**: xlsx export. Write `xlsx-writer.js` (see P7), lazy-load it, build the Summary and Daily log sheets from `reportRows`, handle load failure.
+- [x] **T7 (P2)**: full conversion. Music and singing quotes, copy, `STUDIO_NAME` (D9), the Voice part picker (D4), removing Savers, rest days, Group and Share, and a new `TOKEN_KEY`. Reset `API_URL` to the placeholder until the new deployment exists.
+- [x] **T8 (P2)**: README (fresh Sheet, confirm `TIME_ZONE`, new Apps Script deployment, the Sheet menu admin setup with the editor warning, sharing a class link) and a rewritten DESIGN.md (Warm studio tokens for light and dark, the type and numeral rule, components, states, copy voice).
 - [ ] **T9 (P2)**: `/qa` against a test deployment, using `FAKE_TODAY`, then `/design-review` against the approved mockups at 320, 390 and 1280px.
-- [ ] **T11 (P1)**: Warm studio styling in `index.html`. Load Fraunces and Atkinson Hyperlegible, set the `:root` tokens for light and dark, add the `num()` helper used by every numeral, the three equal columns of the Add row, the below-360px card padding, and the goal-met motion with its reduced-motion fallback. Verify against `approved-A-light.png` and `approved-A-dark.png`.
-- [ ] **T10 (P1)**: security hardening (SEC). Session expiry and pruning, the `CacheService` login limit (with a fake `CacheService` in tests), per-row hash `rounds`, and measuring login time on the deployment to pick the default.
+- [x] **T11 (P1)**: Warm studio styling in `index.html`. Load Fraunces and Atkinson Hyperlegible, set the `:root` tokens for light and dark, add the `num()` helper used by every numeral, the three equal columns of the Add row, the below-360px card padding, and the goal-met motion with its reduced-motion fallback. Verify against `approved-A-light.png` and `approved-A-dark.png`.
+- [x] **T10 (P1)**: security hardening (SEC). Session expiry and pruning, the `CacheService` login limit (with a fake `CacheService` in tests), per-row hash `rounds`. `HASH_ROUNDS` starts at 1000; run `timeHashing()` on the real deployment to tune it (README).
 
 ## GSTACK REVIEW REPORT
 

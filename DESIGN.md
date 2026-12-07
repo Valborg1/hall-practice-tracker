@@ -1,92 +1,92 @@
-# Design system
+# Design system: Warm studio
 
-The Word Tracker is one page (`index.html`). All tokens are CSS variables on `:root` at the top of the file. Change them there, not inline.
+The Practice Tracker is one page (`index.html`) for a singing teacher's students, many of them kids, and for the teacher. All tokens are CSS variables on `:root` at the top of the file. Change them there, not inline.
+
+The approved reference mockups (light, dark at risk, 320px) are listed in `docs/designs/practice-tracker-plan.md`.
 
 ## Principles
 
-- **Phone first.** Most people open the tracker from a WhatsApp link right after writing. The things they need (today's progress and the Add box) are visible without scrolling at 390px wide, and everything still fits at 320px.
-- **Numbers are the content.** Totals use the serif at large sizes with tabular figures. Chrome stays quiet: flat cards, thin rules, one accent colour.
-- **Say it in words, not just colour.** Every coloured state also has text ("Goal met", "to go today").
-- **Calm feedback.** Wins get a message and a colour change, never confetti, sound or animation.
-- **Honest records.** A goal change counts from today. Past days and finished months keep the goal that applied then.
+- **Phone first.** Students open the tracker right after singing. Today's progress and the Add row are visible without scrolling at 390px, and everything fits at 320px.
+- **Numbers are the content.** Minutes and streaks are set large in Fraunces. Chrome stays quiet: flat cards, thin rules, one accent colour (plum).
+- **Encourage, never scold.** Copy is warm and short. It never says "failed" or "missed" to a student.
+- **Say it in words, not just colour.** Every coloured state also has text ("Goal met", "Practise today to keep…").
+- **One moment of delight.** Only the goal-met moment moves. Everything else is still.
+- **Honest records.** A change of amount counts from today; a switch between daily and weekly starts on Sunday. Past days keep the goal that applied then.
 
 ## Colour
 
+Every text pair was checked against WCAG AA; ratios are on `--sheet`.
+
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--paper` | `#f2f4f7` | `#12161d` | Page background; input fill |
-| `--sheet` | `#ffffff` | `#1a2029` | Cards, tab bar |
-| `--sheet-2` | `#e8ecf2` | `#232b36` | Empty progress-bar track |
-| `--ink` | `#1b2433` | `#e6eaf0` | Body text; toast background |
-| `--ink-soft` | `#5a6577` | `#9aa5b5` | Secondary text, labels, hints |
-| `--rule` | `#d6dce5` | `#2e3846` | Borders and dividers |
-| `--blue` | `#2b4c7e` | `#8fb0e0` | The accent: buttons, progress, "goal met" days and weeks, positive numbers |
-| `--blue-light` | `#c9d6ea` | `#2a3a55` | "Wrote" days, focus ring, toast action text |
-| `--blue-mid` | `#7c98c4` | `#4f6c99` | Quote rule |
-| `--on-blue` | `#ffffff` | `#0f1726` | Text on `--blue` |
-| `--gold` | `#b07d12` | `#e0b04a` | **Today** (calendar ring) and **today's or this week's goal met** (Today bar). Never for small text in light mode (about 3.6:1 on white) |
-| `--danger` | `#a3322a` | `#e98a80` | Errors and destructive buttons |
+| `--paper` | `#faf5ef` cream | `#1a1420` aubergine | Page background; input fill |
+| `--sheet` | `#ffffff` | `#231b2a` | Cards, tab bar |
+| `--ink` | `#2b2130` (14.2:1) | `#f3ecf2` (15.5:1) | Text; toast background |
+| `--soft` | `#6e6372` (5.3:1) | `#b3a6b6` (7.2:1) | Labels, hints, secondary text |
+| `--rule` | `#eadfd6` | `#3a2f42` | Borders and dividers |
+| `--track` | `#f1e7ee` | `#33283b` | Empty progress bar; running chip |
+| `--plum` | `#7a2e64` (8.7:1) | `#e3a6cf` (8.4:1) | The one accent: buttons, goal met, active tab, focus ring |
+| `--plum-light` | `#eed6e6` | `#4a2a42` | Days practised under the goal; hints; upcoming chip |
+| `--plum-mid` | `#c98bb5` | `#8a4a76` | Quote rule; join-link border |
+| `--on-plum` | `#ffffff` | `#1f1020` | Text on `--plum` |
+| `--coral` | `#d4673e` (UI only) | `#f09a72` | The Today ring; the goal-met bar flash. Never for text in light mode |
+| `--coral-text` | `#b4532c` (5.0:1) | `#f09a72` (7.6:1) | The at-risk line; "days since practice" for admins; goal-switch note |
+| `--danger` | `#b3261e` (6.5:1) | `#f2a097` (8.1:1) | Errors, destructive buttons |
 
-Dark mode follows `prefers-color-scheme`; every token above has a dark value.
+Dark mode follows `prefers-color-scheme`. There's one palette; the teacher can't pick themes.
 
 ## Type
 
-- **Literata** (`--serif`): headings, big numbers (totals, stats, leaderboard words), the quote. Weights 400/600/700.
-- **Atkinson Hyperlegible** (`--sans`): everything else. Base 16px / 1.5.
-- Numbers use `font-variant-numeric: tabular-nums` so they don't jitter as they change.
-- Sizes: hero total 2.75rem; your name 1.5rem; card titles, the month name and stat values 1.125rem; body and the Today count 1rem; labels and hints 0.8125–0.875rem.
+- **Fraunces** (serif, Google Fonts): headings, the studio name, the quote, and **every numeral**.
+- **Atkinson Hyperlegible** (Google Fonts): all other text. It was chosen for young and struggling readers.
+- **The numeral rule.** Atkinson draws slashed zeros, so no digit is ever shown in it. In the script, `num(n)` wraps a number in `<span class="num">`, and `t(text)` escapes text and wraps every run of digits in it. All dynamic text goes through one of the two. `.num` uses `font-variant-numeric: tabular-nums lining-nums`. Number inputs use the class `n` for the same look.
+- **Sizes:** base 16px / 1.5. Today's count 1.7rem, the student's name 1.5rem, stat values 1.3rem, labels 0.85rem.
 
-## Layout
+## Shape and spacing
 
-- One centred column, `max-width: 560px`, 16px side padding.
-- Cards: `--sheet`, 1px `--rule` border, 12px radius, 18px padding, 14px apart.
-- A fixed bottom tab bar (My progress / Group / Profile, plus Admin for the admin). The admin's four-tab bar uses 0.8125rem labels so they fit on one line from 360px. The page reserves room for it, including `scroll-padding-bottom` so focused fields aren't hidden behind it.
+- Cards: 14px radius, 1px `--rule` border, 18px padding (14px below 360px).
+- Inputs and buttons: 10px radius, 48px tall; 52px in the Add row.
+- Calendar days: 9px radius. Touch targets are at least 44px.
+- The student column is at most 560px wide. The admin class page widens to 960px from 720px up.
+- Logo: a single ♪ note in `--plum`, then `STUDIO_NAME`, which truncates with an ellipsis on one line. The status badge ("Week 3 of 12") hides below 360px.
 
 ## Components
 
-| Component | Class | Notes |
-|---|---|---|
-| Card | `.card` | The default container. Don't nest cards. |
-| Month switcher | `.month-nav` | Top of My progress, Group and someone's page. Previous / next arrows (44px square) around the month name; next stops at the current month, previous at the first month. On a past month a "Back to December" link sits under the name. Hidden while there's only one month. The chosen month carries across tabs. |
-| Hero card | `.card.hero` | Name, project, month total, month bar, a line with the % and goal record, then (current month only) the Today section. |
-| Today section | `.hero-today` | Divider, "Today" (or "This week" for a weekly goal) / "Goal met" with "640 of 1,667", a 6px bar (`.bar.gold` once met), and on your own page the Add form. |
-| Add row | `.quick` | Input and button side by side at every width; both 48px tall; button min 96px wide. |
-| Progress bar | `.bar` / `.bar.gold` | Decorative (`aria-hidden`); the text next to it carries the meaning. |
-| Stats | `.stats.three` | Three equal boxes. Current month: Pace (or This week), Needed / day, Streak (sub-line "3 savers"). Past month: Wrote on, Best day, Best streak. Every label, value and sub-line fits on one line at 320px; below 360px the boxes use 8px side padding and 0.75rem labels. |
-| Calendar | `.cal`, `.day` | States: `none`, `partial` (wrote), `met` (daily goals only), `rest` (a Sunday without words: `--paper` fill, "Rest"), `saved` (a missed day covered by a Streak Saver: 2px `--blue-mid` border, "Saved"), `future` (dashed), `today` (gold ring), `selected` (ink outline). The legend lists every state. Days up to today are buttons on your own page, in any month. |
-| Weekly goal list | `.weeks` | Under the calendar when the month has weekly-goal days. One row per Sunday–Saturday week: dates, "Goal met" (`--blue`, bold) / "Missed" / "In progress", and "3,200 of 7,000 words". |
-| Day editor | `.day-editor` | Opens under the calendar for the tapped day. Sets that day's total. Escape or Close returns focus to the day. |
-| Buttons | `.btn` + `secondary`, `danger`, `plain`, `small`, `block` | Min 44px tall (36px for `small`, used only in dense lists). |
-| Segmented control | `.seg` | `aria-pressed` on the active option. Used for the leaderboard sort and the Daily / Weekly goal type. |
-| Toast | `.toast` (+ `.has-action`) | Bottom-centre above the tabs. 2.8s plain; 6s with an action (Undo), paused while hovered or focused. |
-| Field error | `.field-error` | Under the field, linked with `aria-describedby`; the field gets `aria-invalid`. |
+- **Quote.** A public-domain line about music or singing, one per day, at the top of My practice and the login page.
+- **Hero card.** The name and "voice part · class", then Today (or This week) with "20 of 30 min", the bar, and one line under it: what's left to go, the goal-met message, or the coral at-risk line. Then the Add row.
+- **Add row.** A `fieldset` with the legend "Add practice": hours, minutes, Add, in three equal columns (`repeat(3, minmax(0, 1fr))`, 10px gap). The labels are visible, not placeholders. Minutes over 59 are fine, and the echo line under the row shows "= 1 h 30 min". The day editor uses the same row.
+- **Stat tiles.** Exactly two: Streak (sub-line "best N") and This month (sub-line "of N min").
+- **Calendar.** Month switcher limited to the class's months. Day states: met (plum), practised (plum-light), none (white), future (dashed), outside the class (faded, not tappable), today (coral ring), selected (plum outline). Each day has a full `aria-label` ("Thu, Mar 18: 20 min, today"). For weekly goals, a list of weeks sits under the calendar with "(short week)" on scaled weeks.
+- **Toast.** A `role="status"` live region at the bottom, with an optional action (Undo after Add).
+- **Admin chips.** "Starts in 5 days", "Week 3 of 12", "Finished".
+- **Roster.** Defaults to "Needs a nudge": never practised first, then the most days since practice, then by name. Under 720px each student is a two-line row; from 720px it's a table with sortable headers.
 
-## Patterns
+## Motion
 
-- **Forms:** every input has a visible `<label>` (or `.field-label` for a group of buttons); placeholders are never the only label. The word-count fields on My progress (Add box, day editor) and the goal field in Profile are `type="text" inputmode="numeric"` and accept commas and spaces ("1,200"). The registration goal and the Admin entry box are still `type="number"`; the Admin day is `type="date"`.
-- **Adding vs setting:** the Add box adds this session's words to today. Only the calendar day editor sets a day's total.
-- **Months:** every page opens on the current month. Past months swap the Today section and Pace for a final result ("Reached November’s goal." or "Finished at 81% of November’s goal.").
-- **Goals:** daily or weekly, set in Profile. A change counts from today; setting it again the same day replaces that day's change. Profile lists the goal history.
-  - A month's goal adds up each day's target. A weekly goal counts as a seventh of itself per day, so 7,000 a week makes a 31-day month 31,000.
-  - Weeks run Sunday to Saturday and can cross months; a week's words include days in both. A week is judged against the goal in effect on its last day (or today, for the current week), and is listed in each month where at least one of its days had a weekly goal.
-  - The goal record reads "met on 12 of 14 days" or "met in 1 of 2 weeks". Today, and the current week, count only once they're met.
-- **Pace is today only** (this week, for a weekly goal). It never shows the month's ahead/behind number; Needed / day covers the month.
+Only the goal-met moment moves, once per day (or once per week for a weekly goal):
 
-  | Situation | Label | Value | Sub-line |
-  |---|---|---|---|
-  | Before the start date | Pace | — | starts Nov 1 |
-  | Below the goal | Pace / This week | 1,027 | to go today / to go |
-  | Exactly at the goal | Pace / This week | Done (`--blue`) | goal met |
-  | Past the goal | Pace / This week | +113 (`--blue`) | over goal |
+- The bar's fill flashes from `--coral` to `--plum` over 400 ms.
+- Four small ♪ rise about 24px from the bar's end and fade out (600 ms).
+- The line under the bar reads "Goal met! 32 of 30 min. Bravo, Maya."
 
-- **Streaks** run across months and are worked out from the entries, walking each day from the start date, so editing an old day recalculates everything after it.
-  - A day with words adds 1, Sundays included.
-  - A Sunday without words is a rest day: it neither breaks nor extends the streak.
-  - A missed Monday–Saturday uses a **Streak Saver** if there's a streak going (a Saver keeps the streak alive but doesn't add to it). With no Savers left, or no streak to save, the streak ends.
-  - Everyone starts with 3 Streak Savers. Every 6 days written earns 1 more, up to 12 banked. On Dec 6, 2026 (the launch), anyone below 3 was topped up to 3; anyone above kept theirs. Profile explains the rules and shows your count and your longest streak ever; the Streak box and the leaderboard show everyone's count.
-  - Not having logged today yet keeps the current streak alive.
-  - A past month's Best streak counts only that month's days, under the same rules.
-- **Saving:** the button reads "Adding…" or "Saving…" and every button is disabled while a request runs. On error the typed value stays and a toast explains.
-- **Undo over confirmation** for quick, reversible actions (Add). Use `confirm()` only for deleting entries or users.
-- **Goal met:** the message "Daily goal met! 1,780 of 1,667" (or "Weekly goal met!"), the Today bar turns gold, and the row reads "Goal met" for the rest of the day or week.
-- **Copy:** short and plain, in sentence case. The exceptions are the app's name, **Word Tracker**, and **Streak Saver**: always title case. The Streak box shortens it to "savers" for space. Numbers use thousands separators. Use the curly apostrophe (’).
+There's no sound. Under `prefers-reduced-motion` the notes don't appear and the toast doesn't slide.
+
+## Copy
+
+| Moment | Text |
+|---|---|
+| To go | "10 more minutes to meet today’s goal." / "…this week’s goal." |
+| Goal met | "Goal met! 32 of 30 min. Bravo, Maya." |
+| At risk | "Practise today to keep your 14-day streak going." / "Practise this week to keep your 3-week streak going." |
+| After a reset | "New streak starts today. 10 more minutes to meet today’s goal." |
+| First day | "Sing a little today and add your minutes here." |
+| Class ended | "Spring Voice is finished. You practised 1,240 minutes, and your longest streak was 21 days. Bravo!" |
+| Name taken | "That name is taken. Try Emma 2 or add your last initial." |
+| Join link while logged in | "You’re logged in as Emma (Spring Voice, ended). Log out and join Fall Voice?" |
+
+## Accessibility
+
+- Focus ring: 3px `--plum` with a 2px offset.
+- At-risk and goal-met states are always text, never colour alone.
+- Number fields use `inputmode="numeric"` and `enterkeyhint="done"`; Enter submits.
+- Checked at 320, 390 and 1280px, in light and dark.

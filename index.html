@@ -1,1076 +1,1005 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Word Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Practice Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%237a2e64' d='M9 3v11.3A3.5 3.5 0 1 0 11 17V7h7V3z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* ===== Tokens ===== */
+/* ===== Warm studio tokens (see DESIGN.md) ===== */
 :root {
-  --paper: #f2f4f7;
-  --sheet: #ffffff;
-  --sheet-2: #e8ecf2;
-  --ink: #1b2433;
-  --ink-soft: #5a6577;
-  --rule: #d6dce5;
-  --blue: #2b4c7e;
-  --blue-light: #c9d6ea;
-  --blue-mid: #7c98c4;
-  --on-blue: #ffffff;
-  --gold: #b07d12;
-  --danger: #a3322a;
-  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --paper: #faf5ef; --sheet: #fff; --ink: #2b2130; --soft: #6e6372; --rule: #eadfd6; --track: #f1e7ee;
+  --plum: #7a2e64; --plum-light: #eed6e6; --plum-mid: #c98bb5; --on-plum: #fff;
+  --coral: #d4673e; --coral-text: #b4532c; --danger: #b3261e;
+  --display: "Fraunces", Georgia, serif;
   --sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #12161d;
-    --sheet: #1a2029;
-    --sheet-2: #232b36;
-    --ink: #e6eaf0;
-    --ink-soft: #9aa5b5;
-    --rule: #2e3846;
-    --blue: #8fb0e0;
-    --blue-light: #2a3a55;
-    --blue-mid: #4f6c99;
-    --on-blue: #0f1726;
-    --gold: #e0b04a;
-    --danger: #e98a80;
-    color-scheme: dark;
+    --paper: #1a1420; --sheet: #231b2a; --ink: #f3ecf2; --soft: #b3a6b6; --rule: #3a2f42; --track: #33283b;
+    --plum: #e3a6cf; --plum-light: #4a2a42; --plum-mid: #8a4a76; --on-plum: #1f1020;
+    --coral: #f09a72; --coral-text: #f09a72; --danger: #f2a097;
   }
 }
 
-/* ===== Base ===== */
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } /* keep focused fields clear of the tab bar */
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font: 16px/1.5 var(--sans);
-  padding: env(safe-area-inset-top, 0px) 0 calc(76px + env(safe-area-inset-bottom, 0px));
-}
-button, input, select { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); padding-bottom: 96px; }
+body.no-tabs { padding-bottom: 32px; }
+.num { font-family: var(--display); font-variant-numeric: tabular-nums lining-nums; }
 .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0; }
+@media (min-width: 720px) { .wrap.wide { max-width: 960px; } }
+h1, h2, h3, h4 { font-family: var(--display); line-height: 1.2; margin: 0; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
 p { margin: 0; }
-.muted { color: var(--ink-soft); }
-.small { font-size: 0.875rem; }
+:focus-visible { outline: 3px solid var(--plum); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.soft { color: var(--soft); }
+.small { font-size: .9rem; }
+.stack > * + * { margin-top: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ===== Header and quote ===== */
-.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 20px 0 8px; }
-.top h1 { font-size: 1.25rem; }
-.day-badge { font-size: 0.875rem; color: var(--ink-soft); white-space: nowrap; }
-.quote { margin: 4px 0 20px; padding-left: 14px; border-left: 3px solid var(--blue-mid); }
-.quote p { font-family: var(--serif); font-style: italic; font-size: 1rem; line-height: 1.55; }
-.quote cite { display: block; margin-top: 4px; font-style: normal; font-size: 0.8125rem; color: var(--ink-soft); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 0 6px; }
+.brand { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 700; font-size: 1.1rem; min-width: 0; }
+.brand span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand svg { flex: none; color: var(--plum); }
+.badge { font-size: .85rem; color: var(--soft); white-space: nowrap; }
+.quote { margin: 6px 0 16px; padding-left: 12px; border-left: 3px solid var(--plum-mid); }
+.quote p { font-family: var(--display); font-style: italic; }
+.quote cite { font-size: .8rem; color: var(--soft); font-style: normal; }
 
-/* ===== Surfaces ===== */
-.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
-.card h2 { font-size: 1.125rem; margin-bottom: 12px; }
-.row { display: flex; gap: 10px; align-items: center; }
-.row.between { justify-content: space-between; }
-.stack > * + * { margin-top: 12px; }
+/* ===== Cards ===== */
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+.card > h2 + *, .card > h3 + * { margin-top: 10px; }
+@media (max-width: 359px) { .badge { display: none; } .card { padding: 14px; } }
+.who h2 { font-size: 1.5rem; }
+.who .sub { margin-top: 2px; color: var(--soft); font-size: .9rem; }
 
-/* ===== Hero (manuscript total) ===== */
-.hero .who h2 { font-size: 1.5rem; margin: 0; }
-.hero .project { font-family: var(--serif); font-style: italic; color: var(--ink-soft); margin-top: 2px; }
-.total { margin-top: 16px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
-.total .big { font-family: var(--serif); font-weight: 700; font-size: 2.75rem; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.total .of { color: var(--ink-soft); }
-.bar { height: 8px; background: var(--sheet-2); border-radius: 4px; overflow: hidden; margin: 14px 0 8px; }
-.bar > span { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
-.bar.gold > span { background: var(--gold); }
-
-/* ===== Today (inside the hero) ===== */
-.hero-today { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
-.hero-today .bar { height: 6px; margin: 8px 0 0; }
-.hero-today .count { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.hero-today .count strong { color: var(--ink); }
-.hero-today label { margin-top: 14px; }
-.quick { display: flex; gap: 10px; }
-.quick input { flex: 1; min-width: 0; height: 48px; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.quick .btn { min-width: 96px; min-height: 48px; font-size: 1.0625rem; }
-.field-error { color: var(--danger); font-size: 0.875rem; margin-top: 6px; }
-
-/* ===== Stats ===== */
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
-.stat { background: var(--sheet); padding: 14px 16px; }
-.stat .label { font-size: 0.8125rem; color: var(--ink-soft); }
-.stat .value { font-family: var(--serif); font-weight: 600; font-size: 1.25rem; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.stat .sub { font-size: 0.8125rem; color: var(--ink-soft); }
-.stat .value.ahead { color: var(--blue); }
-.stats.three { grid-template-columns: repeat(3, 1fr); }
-.stats.three .stat { padding: 12px; }
-.stats.three .value { font-size: 1.125rem; }
-@media (max-width: 359px) { .stats.three .stat { padding: 10px 8px; } .stats.three .label { font-size: 0.75rem; } }
-
-/* ===== Calendar: the ink grid ===== */
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.dow { text-align: center; font-size: 0.75rem; color: var(--ink-soft); padding-bottom: 2px; }
-.day {
-  aspect-ratio: 1 / 1.1; border-radius: 8px; border: 1px solid var(--rule);
-  background: var(--sheet); display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 2px; min-width: 0; font-variant-numeric: tabular-nums;
-}
-button.day { cursor: pointer; }
-.day .n { font-size: 0.8125rem; line-height: 1; }
-.day .w { font-size: 0.6875rem; line-height: 1.2; margin-top: 3px; opacity: 0.9; }
-.day.none { background: var(--sheet); }
-.day.partial { background: var(--blue-light); border-color: var(--blue-light); }
-.day.met { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
-.day.future { background: transparent; border-style: dashed; color: var(--ink-soft); }
-.day.rest { background: var(--paper); color: var(--ink-soft); }
-.day.saved { border: 2px solid var(--blue-mid); color: var(--blue); }
-.day.today { box-shadow: 0 0 0 2px var(--gold); }
-.day.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 0.8125rem; color: var(--ink-soft); }
-.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid var(--rule); }
-.legend .l-partial { background: var(--blue-light); border-color: var(--blue-light); }
-.legend .l-met { background: var(--blue); border-color: var(--blue); }
-.legend .l-rest { background: var(--paper); }
-.legend .l-saved { border: 2px solid var(--blue-mid); }
-.legend .l-today { box-shadow: 0 0 0 2px var(--gold); border-color: transparent; }
-.day-editor { margin-top: 14px; padding: 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
-.day-editor input[type=text] { background: var(--sheet); }
-.weeks-title { font-size: 1rem; margin: 18px 0 4px; }
-.weeks { list-style: none; margin: 0; padding: 0; }
-.weeks li { padding: 8px 0; border-top: 1px solid var(--rule); }
-.weeks li:first-child { border-top: 0; }
-.weeks .count { font-size: 0.875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.weeks .status { font-size: 0.875rem; color: var(--ink-soft); }
-.weeks .status.met { color: var(--blue); font-weight: 700; }
-
-.rules { margin: 10px 0 0; padding-left: 20px; font-size: 0.875rem; color: var(--ink-soft); }
-.rules li + li { margin-top: 6px; }
-
-/* ===== Month switcher ===== */
-.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.month-nav .step { width: 44px; padding: 0; font-size: 1.375rem; line-height: 1; }
-.month-nav .name { text-align: center; min-width: 0; }
-.month-nav h2 { font-size: 1.125rem; }
-.month-nav .btn.plain { padding-top: 0; padding-bottom: 0; }
+/* ===== Today / this week ===== */
+.todayrow { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; }
+.count { color: var(--soft); }
+.count b { font-family: var(--display); font-size: 1.7rem; color: var(--ink); font-weight: 700; }
+.barwrap { position: relative; }
+.bar { height: 10px; background: var(--track); border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+.bar span { display: block; height: 100%; background: var(--plum); border-radius: 6px; }
+.bar span.flash { animation: flash 400ms ease-out; }
+@keyframes flash { from { background: var(--coral); } to { background: var(--plum); } }
+.burst { position: absolute; top: -4px; font-size: 15px; color: var(--plum); pointer-events: none; animation: rise 600ms ease-out forwards; }
+@keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .burst { display: none; } }
+.togo { font-size: .9rem; color: var(--soft); }
+.risk { font-size: .95rem; color: var(--coral-text); font-weight: 700; }
+.metline { font-size: .95rem; color: var(--plum); font-weight: 700; }
+.hint { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--plum-light); font-size: .95rem; }
 
 /* ===== Forms ===== */
-label, .field-label { display: block; font-size: 0.875rem; font-weight: 700; margin-bottom: 6px; }
-input[type=text], input[type=password], input[type=number], input[type=date], select {
-  width: 100%; padding: 12px; border: 1px solid var(--rule); border-radius: 8px;
-  background: var(--paper); font-size: 1rem;
-}
-input:focus, select:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px var(--blue-light); }
-.hint { font-size: 0.8125rem; color: var(--ink-soft); margin-top: 6px; }
-.btn {
-  appearance: none; border: 1px solid var(--blue); background: var(--blue); color: var(--on-blue);
-  padding: 11px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; min-height: 44px;
-}
-.btn.secondary { background: transparent; color: var(--blue); }
-.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
-.btn.plain { background: transparent; border-color: transparent; color: var(--blue); padding-left: 0; padding-right: 0; }
-.btn.small { min-height: 36px; padding: 6px 12px; font-size: 0.875rem; }
-.btn.block { width: 100%; }
-.btn:disabled { opacity: 0.55; cursor: default; }
-.seg { display: flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
-.seg button { flex: 1; border: 0; background: transparent; padding: 9px 8px; cursor: pointer; font-size: 0.875rem; }
-.seg button[aria-pressed=true] { background: var(--blue); color: var(--on-blue); font-weight: 700; }
-.error { color: var(--danger); font-size: 0.875rem; }
+fieldset { border: 0; padding: 14px 0 0; margin: 16px 0 0; border-top: 1px solid var(--rule); min-width: 0; }
+legend { font-weight: 700; font-size: .9rem; padding: 0; margin-bottom: 6px; float: left; width: 100%; }
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; clear: both; }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f + .f, .f + .seg, .seg + .f, .f + .btn, .f + .row, .seg + .row { margin-top: 12px; }
+.f label, .f .lbl { font-size: .85rem; color: var(--soft); }
+.f .help { font-size: .8rem; color: var(--soft); }
+input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; height: 48px; padding: 0 12px; width: 100%; min-width: 0; }
+select { padding-right: 8px; }
+input.n { font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }
+.quick input, .quick .btn { height: 52px; }
+input[type=date] { font-family: var(--display); }
+.echo { font-size: .9rem; color: var(--soft); margin-top: 6px; }
+.echo:empty, .err:empty { display: none; }
+.err { color: var(--danger); font-size: .9rem; margin-top: 8px; font-weight: 700; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--rule); border-radius: 10px; cursor: pointer; font-weight: 700; }
+.seg input { width: auto; height: auto; accent-color: var(--plum); }
+.seg label:has(input:checked) { border-color: var(--plum); background: var(--plum-light); }
+.note { font-size: .9rem; color: var(--coral-text); margin-top: 8px; }
+.note:empty { display: none; }
 
-/* ===== Leaderboard ===== */
-.board { list-style: none; margin: 0; padding: 0; }
-.board li + li { border-top: 1px solid var(--rule); }
-.board button { width: 100%; text-align: left; background: none; border: 0; padding: 12px 0; cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 10px; align-items: baseline; }
-.board .rank { font-family: var(--serif); font-weight: 700; color: var(--ink-soft); }
-.board .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board .words { font-family: var(--serif); font-weight: 600; font-variant-numeric: tabular-nums; }
-.board .detail { grid-column: 2 / 4; font-size: 0.8125rem; color: var(--ink-soft); }
-.board .bar { grid-column: 2 / 4; margin: 2px 0 0; height: 5px; }
-.board .me .name::after { content: " (you)"; font-weight: 400; color: var(--ink-soft); }
+/* ===== Buttons ===== */
+button { font: inherit; color: inherit; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: var(--plum); color: var(--on-plum); font-weight: 700; font-size: 1.05rem; padding: 0 16px; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.ghost { background: transparent; color: var(--plum); border: 1px solid var(--plum); }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.btn.auto { width: auto; }
+.btn.slim { min-height: 44px; font-size: .95rem; }
+.link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--plum); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link.danger { color: var(--danger); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row > .btn { flex: 1 1 140px; }
 
-/* ===== Summary ===== */
-.summary dl { margin: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
-.summary dt { font-size: 0.8125rem; color: var(--ink-soft); }
-.summary dd { margin: 2px 0 0; font-family: var(--serif); font-weight: 600; }
+/* ===== Stat tiles ===== */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 12px 14px; }
+.label { font-size: .85rem; color: var(--soft); }
+.value { font-family: var(--display); font-weight: 700; font-size: 1.3rem; }
+.stat .s { font-size: .85rem; color: var(--soft); }
+.streak .value { color: var(--plum); }
 
-/* ===== Admin table ===== */
-.entries-list { list-style: none; margin: 0; padding: 0; }
-.entries-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--rule); }
-.entries-list li:first-child { border-top: 0; }
+/* ===== Calendar ===== */
+.month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.month h3 { font-size: 1.1rem; }
+.step { width: 44px; height: 44px; border: 1px solid var(--plum); background: transparent; color: var(--plum); border-radius: 10px; font-size: 1.3rem; cursor: pointer; }
+.step:disabled { opacity: .35; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.dow { text-align: center; font-size: .75rem; color: var(--soft); }
+.day { aspect-ratio: 1 / 1.1; border-radius: 9px; border: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .85rem; background: var(--sheet); padding: 0; min-width: 0; }
+button.day { cursor: pointer; }
+.day .w { font-size: .7rem; opacity: .9; }
+.day.partial { background: var(--plum-light); border-color: var(--plum-light); }
+.day.met { background: var(--plum); border-color: var(--plum); color: var(--on-plum); }
+.day.future { background: transparent; border-style: dashed; color: var(--soft); }
+.day.outside { background: transparent; border-color: transparent; color: var(--soft); opacity: .45; }
+.day.today { box-shadow: 0 0 0 2.5px var(--coral); }
+.day.sel { outline: 3px solid var(--plum); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: .8rem; color: var(--soft); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--rule); margin-right: 5px; vertical-align: -1px; }
+.l-met { background: var(--plum); border-color: var(--plum) !important; }
+.l-partial { background: var(--plum-light); }
+.l-today { box-shadow: 0 0 0 2px var(--coral); border-color: transparent !important; }
+.weeks { list-style: none; padding: 0; margin: 14px 0 0; border-top: 1px solid var(--rule); }
+.weeks li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: .9rem; }
+.weeks li:last-child { border-bottom: 0; }
+.ok { color: var(--plum); font-weight: 700; }
+.editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.editor h4 { font-size: 1.05rem; }
 
-/* ===== Tabs ===== */
-.tabs {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  background: var(--sheet); border-top: 1px solid var(--rule);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-.tabs .wrap { display: flex; }
-.tabs button { flex: 1; background: none; border: 0; padding: 14px 4px; cursor: pointer; font-weight: 700; color: var(--ink-soft); border-top: 3px solid transparent; }
-.tabs .four button { font-size: 0.8125rem; padding-left: 2px; padding-right: 2px; } /* admin's bar */
-.tabs button[aria-current=page] { color: var(--blue); border-top-color: var(--blue); }
+/* ===== Lists ===== */
+.plain { list-style: none; padding: 0; margin: 0; }
+.plain li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.plain li:last-child { border-bottom: 0; }
+.rules li { padding: 6px 0; border: 0; }
 
-/* ===== Toast ===== */
-.toast {
-  position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: calc(86px + env(safe-area-inset-bottom, 0px));
-  background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 8px; font-size: 0.9375rem;
-  max-width: calc(100% - 32px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s, visibility 0.2s;
-  display: flex; align-items: center; gap: 14px;
-}
-.toast.show { opacity: 1; visibility: visible; }
-.toast.show.has-action { pointer-events: auto; }
-.toast button {
-  background: none; border: 0; color: var(--blue-light); font-weight: 700; min-height: 44px; padding: 0 4px;
-  cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;
-}
+/* ===== Admin ===== */
+.pagehead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 14px; }
+.crumbs { margin: 4px 0 8px; font-size: .95rem; color: var(--soft); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.crumbs .link { padding: 8px 0; }
+.chip { display: inline-block; font-size: .8rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: var(--track); color: var(--ink); }
+.chip.upcoming { background: var(--plum-light); }
+.chip.finished { background: transparent; border: 1px solid var(--rule); color: var(--soft); }
+.classrow .r1 { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.classrow .title { font-family: var(--display); font-size: 1.15rem; text-align: left; padding: 6px 0; }
+.classrow .actions { margin-top: 10px; }
+.code { font-family: var(--display); font-weight: 700; letter-spacing: .08em; }
+.biglink { display: block; margin: 10px 0; padding: 12px; border-radius: 10px; background: var(--paper); border: 1px dashed var(--plum-mid); word-break: break-all; font-weight: 700; }
+.sortbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sortbar select { width: auto; height: 44px; }
+.rrows { list-style: none; padding: 0; margin: 0; }
+.rrows li + li { border-top: 1px solid var(--rule); }
+.rrow { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 12px 0; cursor: pointer; min-height: 44px; }
+.rrow .l1 { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
+.rrow .l2 { display: block; font-size: .9rem; color: var(--soft); }
+.rrow .sk { color: var(--plum); }
+.warn { color: var(--coral-text) !important; font-weight: 700; }
+.rtable { display: none; width: 100%; border-collapse: collapse; font-size: .95rem; }
+.rtable th, .rtable td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.rtable th { font-size: .85rem; color: var(--soft); font-weight: 700; }
+.rtable th button { background: none; border: 0; padding: 0; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.rtable th button[aria-pressed=true] { color: var(--plum); text-decoration: underline; }
+.rtable td.n { text-align: right; } .rtable th.n { text-align: right; }
+.rtable tr:last-child td { border-bottom: 0; }
+.rtable .open { background: none; border: 0; padding: 0; color: var(--plum); font-weight: 700; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 720px) { .rrows { display: none; } .rtable { display: table; } }
+
+/* ===== Tabs and toast ===== */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; background: var(--sheet); border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.tabs .in { display: flex; width: 100%; max-width: 560px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 14px; font-weight: 700; color: var(--soft); border-top: 3px solid transparent; cursor: pointer; min-height: 52px; }
+.tabs button[aria-current=page] { color: var(--plum); border-top-color: var(--plum); }
+.toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; max-width: min(520px, calc(100% - 32px)); width: max-content; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px 16px; display: flex; gap: 14px; align-items: center; transition: opacity .2s, transform .2s; z-index: 10; }
+.toast.show { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
+.toast button { background: none; border: 0; color: var(--paper); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 6px 0; min-height: 36px; }
+body.no-tabs .toast { bottom: 20px; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
+<script src="logic.js"></script>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <h1>Word Tracker</h1>
-    <span class="day-badge" id="day-badge"></span>
-  </header>
-  <blockquote class="quote" id="quote"></blockquote>
-  <main id="main"><p class="muted">Loading…</p></main>
+<div class="wrap" id="app">
+  <header class="top" id="top"></header>
+  <main id="main"></main>
 </div>
-<nav class="tabs" id="tabs" hidden><div class="wrap" id="tabs-inner"></div></nav>
+<nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-// ===== Settings: paste your Apps Script web app URL here =====
-const API_URL = 'https://script.google.com/macros/s/AKfycbxtZHKtvlt-42gP2Dnyt9osm_MkIriRe_Q6cOXVCIzDRJRz2qMGubMxao0hrv_VMX3Xow/exec';
+'use strict';
+// ===== Settings =====
+// Paste the Web app URL from Apps Script (Deploy > Manage deployments) here.
+const API_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+const TOKEN_KEY = 'practice_tracker_token';
 
-// Public-domain quotes. Day 1 of the month shows the first quote, and so on.
+const L = window.Logic;
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// On your own computer (tests/dev-server.js) the page talks to the local test server.
+const ENDPOINT = API_URL.startsWith('PASTE_') && LOCAL ? '/api' : API_URL;
+const CONFIGURED = !ENDPOINT.startsWith('PASTE_');
+
+// Public-domain words about music and singing; one per day.
 const QUOTES = [
-  ['No day without a line.', 'Pliny the Elder, on the painter Apelles'],
-  ['If you would not be forgotten as soon as you are dead and rotten, either write things worth reading, or do things worth the writing.', 'Benjamin Franklin'],
-  ['The beginning is the most important part of the work.', 'Plato, The Republic'],
-  ['He who has begun has half done. Dare to be wise; begin!', 'Horace'],
-  ['Great things are not done by impulse, but by a series of small things brought together.', 'Vincent van Gogh, letter to Theo'],
-  ['I’m not afraid of storms, for I’m learning how to sail my ship.', 'Louisa May Alcott, Little Women'],
-  ['Begin at the beginning, and go on till you come to the end: then stop.', 'Lewis Carroll, Alice’s Adventures in Wonderland'],
-  ['A journey of a thousand miles begins with a single step.', 'Laozi, Tao Te Ching'],
-  ['Words are, of course, the most powerful drug used by mankind.', 'Rudyard Kipling'],
-  ['What is written without effort is in general read without pleasure.', 'Samuel Johnson'],
-  ['Write while the heat is in you.', 'Henry David Thoreau, journal'],
-  ['Nothing great was ever achieved without enthusiasm.', 'Ralph Waldo Emerson, “Circles”'],
-  ['Our patience will achieve more than our force.', 'Edmund Burke'],
-  ['He that can have patience can have what he will.', 'Benjamin Franklin, Poor Richard’s Almanack'],
-  ['Diligence is the mother of good luck.', 'Benjamin Franklin, Poor Richard’s Almanack'],
-  ['Even a water-pot is filled by the falling of drops.', 'The Dhammapada'],
-  ['Knowing is not enough; we must apply. Willing is not enough; we must do.', 'Johann Wolfgang von Goethe'],
-  ['Habit is habit, and not to be flung out of the window by any man, but coaxed down-stairs a step at a time.', 'Mark Twain, Pudd’nhead Wilson'],
-  ['The pen is mightier than the sword.', 'Edward Bulwer-Lytton, Richelieu'],
-  ['Fill your paper with the breathings of your heart.', 'William Wordsworth'],
-  ['“Hope” is the thing with feathers — that perches in the soul.', 'Emily Dickinson'],
-  ['Fortune favors the bold.', 'Virgil, Aeneid'],
-  ['Our doubts are traitors, and make us lose the good we oft might win, by fearing to attempt.', 'William Shakespeare, Measure for Measure'],
-  ['Slow but steady wins the race.', 'Aesop, The Tortoise and the Hare'],
-  ['Lost time is never found again.', 'Benjamin Franklin, Poor Richard’s Almanack'],
-  ['Begin at once to live, and count each separate day as a separate life.', 'Seneca, Letters'],
-  ['No great thing is created suddenly, any more than a bunch of grapes or a fig.', 'Epictetus, Discourses'],
-  ['How vain it is to sit down to write when you have not stood up to live.', 'Henry David Thoreau, journal'],
-  ['Rome was not built in a day.', 'Proverb'],
-  ['Let us, then, be up and doing, with a heart for any fate.', 'Henry Wadsworth Longfellow, “A Psalm of Life”']
+  ['Where words fail, music speaks.', 'Hans Christian Andersen'],
+  ['Music is the universal language of mankind.', 'Henry Wadsworth Longfellow'],
+  ['He who sings frightens away his ills.', 'Miguel de Cervantes'],
+  ['Practice is the best of all instructors.', 'Publilius Syrus'],
+  ['Music is the shorthand of emotion.', 'Leo Tolstoy'],
+  ['Music washes away from the soul the dust of everyday life.', 'Berthold Auerbach'],
+  ['Music expresses that which cannot be said and on which it is impossible to be silent.', 'Victor Hugo'],
+  ['Without music, life would be a mistake.', 'Friedrich Nietzsche'],
+  ['Music is the language of the spirit.', 'Kahlil Gibran'],
+  ['A bird does not sing because it has an answer. It sings because it has a song.', 'Chinese proverb'],
 ];
 
-// Streak Savers: everyone starts with SAVER_START, earns one per SAVER_EVERY days written, and holds at most SAVER_CAP.
-const SAVER_START = 3;
-const SAVER_EVERY = 6;
-const SAVER_CAP = 12;
-// Savers launched on this day. November's misses had already used up everyone's starting savers,
-// so anyone below SAVER_START was topped back up to it here. Anyone above kept what they had.
-const SAVER_TOP_UP = '2026-12-06';
-
-const TOKEN_KEY = 'nano_tracker_token';
+// ===== State =====
 const S = {
-  token: null, info: null, data: null,
-  tab: 'me', viewing: null, month: null, sortBy: 'total',
-  authMode: 'login', editDate: null,
-  adminUser: null, adminDate: null, busy: false
+  token: getToken(),
+  config: null,
+  today: null,
+  data: null,            // the `state` reply: a student's own data, or an admin's class list
+  view: 'practice',      // student: practice | profile. admin: classes | class | student | profile
+  classId: null,         // admin: the open class
+  studentName: null,     // admin: the open student
+  classData: {},         // admin: class id -> `classData` reply
+  classError: null,
+  month: null,           // calendar month, YYYY-MM
+  selected: null,        // calendar day being edited
+  showInactive: false,
+  newClassOpen: false,
+  editClass: false,
+  justCreated: null,
+  sort: 'nudge',
+  join: null,            // { code, cls, open } from a join link or a typed code; { code, error } if bad
+  loadError: null,
+  busy: false,
+  localDay: localDate(),
 };
 
-// ===== Utilities =====
-const $ = sel => document.querySelector(sel);
-const fmt = n => Number(n || 0).toLocaleString('en-US');
-const pad = n => String(n).padStart(2, '0');
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
-function setToken(t) {
-  S.token = t;
-  try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {}
-}
-// Accepts "1,200", "1 200" or "1200". Returns NaN for anything that isn't a whole number.
-function parseWords(v) {
-  const s = String(v || '').replace(/[,\s]/g, '');
-  return /^\d+$/.test(s) ? Number(s) : NaN;
-}
+// ===== Small helpers =====
+const $ = s => document.querySelector(s);
+const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ENT[c]);
+// Every numeral is set in Fraunces (Atkinson's zeros are slashed). num() wraps one number;
+// t() escapes text and wraps each run of digits in it.
+const num = n => `<span class="num">${esc(n)}</span>`;
+const t = s => esc(s).replace(/\d(?:[\d,.:]*\d)?/g, m => num(m));
+const fmt = n => Number(n).toLocaleString('en-US');
+const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
+const firstName = name => String(name).split(' ')[0];
+const studio = () => (S.config && S.config.studioName) || 'Practice Tracker';
+const isAdmin = () => S.data && S.data.me && S.data.me.role === 'admin';
 
-// action is optional: { label, onClick }. A toast with an action stays longer and pauses while hovered or focused.
-let toastTimer;
-function toast(msg, action) {
-  const el = $('#toast');
-  el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
-  if (action) el.querySelector('button').addEventListener('click', () => { hideToast(); action.onClick(); });
-  el.classList.toggle('has-action', !!action);
-  el.dataset.ms = action ? 6000 : 2800;
-  el.classList.add('show');
-  armToast();
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ymd = d => d.split('-').map(Number);
+const fDay = d => { const [, m, dd] = ymd(d); return `${DAYS[L.dayOfWeek(d)]}, ${MONTHS[m - 1]} ${dd}`; }; // Thu, Mar 18
+const fShort = d => { const [, m, dd] = ymd(d); return `${MONTHS[m - 1]} ${dd}`; };                     // Mar 18
+const fFull = d => `${fShort(d)}, ${ymd(d)[0]}`;                                                      // Mar 18, 2027
+const fMonth = m => { const [y, mo] = m.split('-').map(Number); return `${MONTHS_LONG[mo - 1]} ${y}`; };
+const fRange = (a, b) => (a.slice(0, 4) === b.slice(0, 4) ? `${fShort(a)} – ${fShort(b)}, ${a.slice(0, 4)}` : `${fFull(a)} – ${fFull(b)}`);
+const cellMinutes = m => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? L.pad(m % 60) : ''}`);
+const streakText = (n, unit) => plural(n, unit);
+
+function localDate() { const d = new Date(); return `${d.getFullYear()}-${L.pad(d.getMonth() + 1)}-${L.pad(d.getDate())}`; }
+function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
+function setToken(tk) {
+  S.token = tk || null;
+  try { tk ? localStorage.setItem(TOKEN_KEY, tk) : localStorage.removeItem(TOKEN_KEY); } catch (e) {}
 }
-function armToast() { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, Number($('#toast').dataset.ms)); }
+function joinLink(code) { return `${location.origin}${location.pathname}?join=${encodeURIComponent(code)}`; }
+function clearJoinParam() { if (location.search) history.replaceState(null, '', location.pathname); }
+
+// ===== Toast =====
+let toastTimer = null;
+function toast(html, action) {
+  const el = $('#toast');
+  el.innerHTML = `<span>${html}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+  if (action) el.querySelector('button').addEventListener('click', () => { hideToast(); action.onClick(); });
+  el.classList.add('show');
+  armToast(action ? 8000 : 4000);
+}
+function armToast(ms = 4000) { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms); }
 function hideToast() { clearTimeout(toastTimer); $('#toast').classList.remove('show'); }
 
-// ===== API =====
+// ===== Talking to the server =====
 async function api(action, payload = {}) {
   let out;
   try {
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }) });
+    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }) });
     out = await res.json();
   } catch (e) {
-    throw new Error('Couldn’t reach the tracker. Check your connection and try again.');
+    throw new Error('Couldn’t reach the app. Check your connection and try again.');
   }
   if (!out.ok) {
-    if (out.code === 'AUTH') { setToken(null); S.data = null; render(); }
-    throw new Error(out.error || 'Request failed.');
+    if (out.code === 'AUTH' && S.token) { setToken(null); S.data = null; S.classData = {}; render(); }
+    const err = new Error(out.error || 'Something went wrong. Try again.');
+    err.code = out.code;
+    throw err;
   }
+  absorb(out);
   return out;
 }
 
-async function run(action, payload, okMessage) {
-  if (S.busy) return;
+function absorb(out) {
+  if (out.token) setToken(out.token);
+  if (out.config) S.config = out.config;
+  if (out.today) S.today = out.today;
+  if (out.me) { S.data = out; S.loadError = null; }
+  else if (out.students && out.class) S.classData[out.class.id] = out;
+}
+
+// Runs a write. Buttons are disabled while it's out; typed values stay if it fails.
+// opts.form: show the error inside that form instead of a toast. opts.busy: label for the submit button.
+async function run(action, payload, opts = {}) {
+  if (S.busy) return null;
   S.busy = true;
-  document.querySelectorAll('button').forEach(b => { b.dataset.wasDisabled = b.disabled; b.disabled = true; });
+  const buttons = [...document.querySelectorAll('button')];
+  const was = buttons.map(b => b.disabled);
+  buttons.forEach(b => { b.disabled = true; });
+  const submit = opts.form && opts.form.querySelector('button[type=submit]');
+  const label = submit && submit.textContent;
+  if (submit && opts.busy) submit.textContent = opts.busy;
+  if (opts.form) showErr(opts.form, '');
   try {
-    const out = await api(action, payload);
-    if (out.token) setToken(out.token); // set before render so login shows "Loading…", not an empty form
-    if (out.users) S.data = out;
-    if (okMessage) toast(okMessage);
-    render();
-    return out;
+    return await api(action, payload);
   } catch (e) {
-    toast(e.message);
-    document.querySelectorAll('button').forEach(b => { b.disabled = b.dataset.wasDisabled === 'true'; });
-    throw e;
+    buttons.forEach((b, i) => { b.disabled = was[i]; });
+    if (submit) submit.textContent = label;
+    if (opts.form && document.contains(opts.form)) showErr(opts.form, e.message);
+    else toast(t(e.message));
+    return null;
   } finally {
     S.busy = false;
   }
 }
 
-// ===== Dates =====
-// Dates are 'YYYY-MM-DD' strings and months are 'YYYY-MM'. The server decides what today is.
-function cfg() { return (S.data || S.info).config; }
-function today() { return (S.data || S.info).today; }
-function toDate(date) { return new Date(date + 'T12:00:00'); }
-function isoDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
-function addDays(date, n) { const d = toDate(date); d.setDate(d.getDate() + n); return isoDate(d); }
-function weekStart(date) { return addDays(date, -toDate(date).getDay()); } // weeks run Sunday to Saturday
-function dayOfMonth(date) { return Number(date.slice(8, 10)); }
-function daysIn(m) { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); }
-function lastDay(m) { return `${m}-${pad(daysIn(m))}`; }
-function monthDates(m) { const out = []; for (let d = 1; d <= daysIn(m); d++) out.push(`${m}-${pad(d)}`); return out; }
-function shiftMonth(m, n) { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return isoDate(d).slice(0, 7); }
-function firstMonth() { return cfg().start.slice(0, 7); }
-function currentMonth() { const t = today(), s = cfg().start; return (t < s ? s : t).slice(0, 7); }
-function viewMonth() { return S.month || currentMonth(); }
-function monthOver(m) { return today() >= lastDay(m); }
-function monthName(m) { return toDate(m + '-01').toLocaleDateString('en-US', { month: 'long' }); }
-function monthLabel(m) { return toDate(m + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
-function dateLabel(date) { return toDate(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
-function shortDate(date) { return toDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-function fullDate(date) { return toDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
-function weekLabel(ws) {
-  const we = addDays(ws, 6);
-  return ws.slice(0, 7) === we.slice(0, 7) ? `${shortDate(ws)}–${dayOfMonth(we)}` : `${shortDate(ws)} – ${shortDate(we)}`;
-}
-function shortWords(w) {
-  if (w >= 1000) return (Math.round(w / 100) / 10).toString().replace(/\.0$/, '') + 'k';
-  return String(w);
-}
-const words = n => `${fmt(n)} word${n === 1 ? '' : 's'}`;
-const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-
-// ===== Goals =====
-// u.goals is oldest first. Each goal applies from its `from` date until the next one starts,
-// so changing your goal never rewrites the days before it.
-function goalOn(u, date) {
-  let g = u.goals[0];
-  for (const x of u.goals) if (x.from <= date) g = x;
-  return g;
-}
-function goalText(g) { return `${fmt(g.goal)} words a ${g.type === 'weekly' ? 'week' : 'day'}`; }
-function sumWords(u, from, to) {
-  let n = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) n += u.entries[d] || 0;
-  return n;
-}
-// A weekly goal counts as a seventh of itself on each day.
-function monthGoal(u, m) {
-  const total = monthDates(m).reduce((a, date) => { const g = goalOn(u, date); return a + (g.type === 'weekly' ? g.goal / 7 : g.goal); }, 0);
-  return Math.round(total);
+function showErr(form, msg) {
+  const el = form.querySelector('.err');
+  if (el) el.textContent = msg;
+  else if (msg) toast(t(msg));
 }
 
-// Progress toward the goal that covers `date`: that day for a daily goal, its week for a weekly one.
-function progressOn(u, date) {
-  const g = goalOn(u, date);
-  if (g.type === 'weekly') return { g, label: 'This week', done: sumWords(u, weekStart(date), date) };
-  return { g, label: 'Today', done: u.entries[date] || 0 };
+async function loadState() {
+  try { await api('state'); }
+  catch (e) { if (e.code !== 'AUTH') S.loadError = e.message; }
+  render({ keep: true });
 }
 
-// How often the goal was met in month m. Today, and the current week, count only once they're met.
-// A week is judged by the goal in effect at its end (or today, for the current week). It shows in
-// each month where at least one of its days had a weekly goal.
-function goalRecord(u, m) {
-  const t = today(), start = cfg().start, dates = monthDates(m);
-  const r = { daysMet: 0, days: 0, weeksMet: 0, weeks: 0, weekList: [] };
-  for (const date of dates) {
-    if (date > t || date < start) continue;
-    const g = goalOn(u, date);
-    if (g.type !== 'daily') continue;
-    const met = g.goal > 0 && (u.entries[date] || 0) >= g.goal;
-    if (met) r.daysMet++;
-    if (met || date < t) r.days++;
+async function loadJoin(code) {
+  S.join = { code, loading: true };
+  render();
+  try {
+    const out = await api('classByCode', { code });
+    S.join = { code: out.class.code, cls: out.class, open: out.open };
+  } catch (e) {
+    S.join = { code, error: e.message };
   }
-  for (let ws = weekStart(dates[0]); ws <= dates[dates.length - 1]; ws = addDays(ws, 7)) {
-    const we = addDays(ws, 6), ref = we < t ? we : t;
-    if (ws > t || ref < start) continue;
-    const g = goalOn(u, ref);
-    if (g.type !== 'weekly' || !dates.some(d => d >= ws && d <= we && goalOn(u, d).type === 'weekly')) continue;
-    const total = sumWords(u, ws, we), met = g.goal > 0 && total >= g.goal, over = we < t;
-    if (met) r.weeksMet++;
-    if (met || over) r.weeks++;
-    r.weekList.push({ start: ws, words: total, goal: g.goal, status: met ? 'met' : (over ? 'missed' : 'open') });
+  render();
+}
+
+async function loadClass(id) {
+  S.classError = null;
+  try { await api('classData', { id }); }
+  catch (e) { S.classError = e.message; toast(t(e.message)); }
+  render({ keep: true });
+}
+
+// Refetch when the tab comes back, or when the date rolls over with the page open.
+async function refresh() {
+  if (!S.token || S.busy || !S.data) return;
+  try {
+    await api('state');
+    if (isAdmin() && S.classId && (S.view === 'class' || S.view === 'student')) await api('classData', { id: S.classId });
+    render({ keep: true });
+  } catch (e) { /* stay quiet; the next action shows any error */ }
+}
+
+// ===== Rendering =====
+function render(opts = {}) {
+  // Keep typed values and focus across re-renders that aren't the result of a submit.
+  const kept = {};
+  let focused = null;
+  if (opts.keep) {
+    document.querySelectorAll('#main input[id], #main select[id]').forEach(el => {
+      if (el.type === 'radio') kept[el.id] = el.checked; else kept[el.id] = el.value;
+    });
+    if (document.activeElement && document.activeElement.id) focused = document.activeElement.id;
   }
-  return r;
-}
 
-// "on 3 of 4 days and in 1 of 2 weeks", or with short: "3 of 4 days, 1 of 2 weeks".
-function recordText(r, short) {
-  const parts = [];
-  if (r.days) parts.push(`${short ? '' : 'on '}${r.daysMet} of ${plural(r.days, 'day')}`);
-  if (r.weeks) parts.push(`${short ? '' : 'in '}${r.weeksMet} of ${plural(r.weeks, 'week')}`);
-  return parts.join(short ? ', ' : ' and ');
-}
+  document.title = `${studio()} · Practice`;
+  const tabs = tabsFor();
+  $('#tabs').hidden = !tabs;
+  document.body.classList.toggle('no-tabs', !tabs);
+  $('#tabs').innerHTML = tabs ? `<div class="in">${tabs}</div>` : '';
+  $('#app').classList.toggle('wide', isAdmin() && S.view === 'class');
+  $('#top').innerHTML = headerHTML();
+  $('#main').innerHTML = mainHTML();
 
-// ===== Stats =====
-function stats(u, m) {
-  const t = today(), dates = monthDates(m);
-  const goal = monthGoal(u, m), status = streaks(u).status;
-  // longest counts only this month's days, under the same rules as the running streak.
-  let total = 0, daysWritten = 0, bestDay = 0, bestDate = null, longest = 0, run = 0;
-  for (const date of dates) {
-    const w = u.entries[date] || 0;
-    total += w;
-    if (w > 0) daysWritten++;
-    if (status[date] === 'wrote') { run++; longest = Math.max(longest, run); }
-    else if (status[date] === 'missed') run = 0;
-    if (w > bestDay) { bestDay = w; bestDate = date; }
+  if (opts.keep) {
+    Object.keys(kept).forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === 'radio') el.checked = kept[id]; else el.value = kept[id];
+    });
+    if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
+    document.querySelectorAll('form[data-form=add], form[data-form=day]').forEach(updateEcho);
   }
-  const daysLeft = t < dates[0] ? dates.length : (t > lastDay(m) ? 0 : dates.length - dayOfMonth(t) + 1);
-  const remaining = Math.max(0, goal - total);
-  const needed = daysLeft > 0 ? Math.ceil(remaining / daysLeft) : 0;
-  const pct = goal ? Math.floor(total / goal * 100) : 0;
-  return { goal, total, pct, daysWritten, bestDay, bestDate, longest, daysLeft, remaining, needed, record: goalRecord(u, m) };
 }
 
-// Streaks run across months, walked day by day from the start:
-// - A day with words adds 1. Every SAVER_EVERY of them earns a Streak Saver, up to SAVER_CAP.
-// - A Sunday without words is a rest day: it neither breaks nor extends the streak.
-// - A missed weekday spends a Streak Saver if there's a streak to save. Otherwise the streak ends.
-// - Today never breaks a streak, since there's still time to write.
-// - On SAVER_TOP_UP, anyone with fewer than SAVER_START savers is topped up to it.
-// status maps each date up to today to wrote, rest, saved, missed or open (today, no words yet).
-const streakCache = new WeakMap(); // keyed by user object, so fresh data from the server starts over
-function streaks(u) {
-  if (streakCache.has(u)) return streakCache.get(u);
-  const t = today(), status = {};
-  let current = 0, longest = 0, savers = SAVER_START, written = 0;
-  for (let d = cfg().start; d <= t; d = addDays(d, 1)) {
-    if (d === SAVER_TOP_UP) savers = Math.max(savers, SAVER_START);
-    if ((u.entries[d] || 0) > 0) {
-      status[d] = 'wrote';
-      current++; longest = Math.max(longest, current);
-      if (++written % SAVER_EVERY === 0 && savers < SAVER_CAP) savers++;
-    }
-    else if (toDate(d).getDay() === 0) status[d] = 'rest';
-    else if (d === t) status[d] = 'open';
-    else if (current > 0 && savers > 0) { status[d] = 'saved'; savers--; }
-    else { status[d] = 'missed'; current = 0; }
+function headerHTML() {
+  let badge = '';
+  if (S.data && !isAdmin() && S.data.class) badge = statusText(S.data.class, S.data.today);
+  else if (isAdmin()) badge = 'Admin';
+  return `<div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3v11.3A3.5 3.5 0 1 0 11 17V7h7V3z"/></svg><span>${t(studio())}</span></div>${badge ? `<span class="badge">${t(badge)}</span>` : ''}`;
+}
+
+function quoteHTML() {
+  const day = S.today || localDate();
+  const [text, who] = QUOTES[Math.abs(L.daysBetween('2020-01-01', day)) % QUOTES.length];
+  return `<blockquote class="quote"><p>${t(text)}</p><cite>${t(who)}</cite></blockquote>`;
+}
+
+function tabsFor() {
+  if (!S.data || S.join) return '';
+  const list = isAdmin() ? [['classes', 'Classes'], ['profile', 'Profile']] : [['practice', 'My practice'], ['profile', 'Profile']];
+  const current = isAdmin() && S.view !== 'profile' ? 'classes' : S.view;
+  return list.map(([key, label]) => `<button type="button" data-action="tab" data-tab="${key}"${current === key ? ' aria-current="page"' : ''}>${label}</button>`).join('');
+}
+
+function mainHTML() {
+  if (!CONFIGURED) {
+    return `<section class="card stack"><h2>Setup needed</h2><p>Open index.html and paste your Apps Script web app URL into <code>API_URL</code>. The README explains each step.</p></section>`;
   }
-  const out = { current, longest, savers, status };
-  streakCache.set(u, out);
-  return out;
-}
-
-// Pace is about today only, or this week for a weekly goal. Needed / day covers the month.
-function pace(u) {
-  const t = today();
-  if (t < cfg().start) return { label: 'Pace', value: '—', sub: 'starts ' + shortDate(cfg().start), share: 'Not started' };
-  const p = progressOn(u, t), over = p.done - p.g.goal, weekly = p.g.type === 'weekly';
-  const label = weekly ? 'This week' : 'Pace', when = weekly ? 'this week' : 'today';
-  if (over > 0) return { label, value: '+' + fmt(over), sub: 'over goal', cls: 'ahead', share: `+${fmt(over)} over ${when}’s goal` };
-  if (over === 0) return { label, value: 'Done', sub: 'goal met', cls: 'ahead', share: `${when}’s goal met` };
-  return { label, value: fmt(-over), sub: weekly ? 'to go' : 'to go today', share: `${fmt(-over)} to go ${when}` };
-}
-
-function users() { return S.data.users; }
-function findUser(name) { return users().find(u => u.username === name); }
-function meUser() { return findUser(S.data.me.username); }
-
-// ===== Render: shell =====
-function render() {
-  renderHeader();
-  if (!API_URL || API_URL.startsWith('PASTE_')) {
-    $('#main').innerHTML = `<section class="card"><h2>Setup needed</h2><p>Open index.html and paste your Apps Script web app URL into API_URL.</p></section>`;
-    $('#tabs').hidden = true;
-    return;
+  if (S.token && !S.data) {
+    if (S.loadError) return `<section class="card stack"><p>${t(S.loadError)}</p><button class="btn" type="button" data-action="retry">Try again</button></section>`;
+    return `${quoteHTML()}<section class="card"><p class="soft">Loading your practice…</p></section>`;
   }
-  if (!S.token || !S.data) {
-    $('#tabs').hidden = true;
-    $('#main').innerHTML = S.token ? '<p class="muted">Loading…</p>' : authHTML();
-    return;
-  }
-  $('#tabs').hidden = false;
-  renderTabs();
-  let html = '';
-  if (S.viewing) html = personHTML();
-  else if (S.tab === 'me') html = meHTML();
-  else if (S.tab === 'group') html = groupHTML();
-  else if (S.tab === 'profile') html = profileHTML();
-  else if (S.tab === 'admin' && S.data.me.isAdmin) html = adminHTML();
-  else html = meHTML();
-  $('#main').innerHTML = html;
+  if (!S.data) return authHTML();
+  if (S.join) return rejoinHTML();
+  if (isAdmin()) return adminHTML();
+  return S.view === 'profile' ? studentProfileHTML() : practiceHTML();
 }
 
-function renderHeader() {
-  const src = S.data || S.info;
-  if (!src) return;
-  const t = src.today, start = src.config.start, m = t.slice(0, 7);
-  $('#day-badge').textContent = t < start ? `Starts ${shortDate(start)}` : `Day ${dayOfMonth(t)} of ${daysIn(m)}`;
-  const q = QUOTES[(dayOfMonth(t) - 1) % QUOTES.length];
-  $('#quote').innerHTML = `<p>${esc(q[0])}</p><cite>${esc(q[1])}</cite>`;
-}
-
-function renderTabs() {
-  const tabs = [['me', 'My progress'], ['group', 'Group'], ['profile', 'Profile']];
-  if (S.data.me.isAdmin) tabs.push(['admin', 'Admin']);
-  $('#tabs-inner').classList.toggle('four', tabs.length === 4);
-  $('#tabs-inner').innerHTML = tabs.map(([id, label]) =>
-    `<button data-action="tab" data-tab="${id}" ${S.tab === id && !S.viewing ? 'aria-current="page"' : ''}>${label}</button>`
-  ).join('');
-}
-
-// Previous / next month. Hidden until there's more than one month to show.
-function monthNavHTML() {
-  const m = viewMonth(), cur = currentMonth();
-  if (firstMonth() === cur) return '';
-  return `<nav class="month-nav" aria-label="Month">
-    <button class="btn secondary step" data-action="month" data-step="-1" aria-label="Previous month" ${m <= firstMonth() ? 'disabled' : ''}>‹</button>
-    <div class="name">
-      <h2 aria-live="polite">${monthLabel(m)}</h2>
-      ${m === cur ? '' : `<button class="btn plain small" data-action="month" data-step="0">Back to ${monthName(cur)}</button>`}
-    </div>
-    <button class="btn secondary step" data-action="month" data-step="1" aria-label="Next month" ${m >= cur ? 'disabled' : ''}>›</button>
-  </nav>`;
-}
-
-// ===== Render: auth =====
+// ===== Log in, join a class =====
 function authHTML() {
-  const open = S.info && S.info.config.registrationOpen;
-  const mode = open ? S.authMode : 'login';
-  const seg = open ? `
-    <div class="seg" role="group" aria-label="Log in or create account" style="margin-bottom:16px">
-      <button type="button" data-action="auth-mode" data-mode="login" aria-pressed="${mode === 'login'}">Log in</button>
-      <button type="button" data-action="auth-mode" data-mode="register" aria-pressed="${mode === 'register'}">Create account</button>
-    </div>` : '';
-  if (mode === 'login') {
-    return `<section class="card">${seg}
-      <form id="login-form" class="stack">
-        <div><label for="li-user">Username</label><input id="li-user" type="text" autocomplete="username" required></div>
-        <div><label for="li-pass">Password</label><input id="li-pass" type="password" autocomplete="current-password" required></div>
-        <button class="btn block" type="submit">Log in</button>
-        ${open ? '' : '<p class="hint">Registration is closed.</p>'}
-      </form></section>`;
-  }
-  const max = S.info.config.maxDailyGoal;
-  return `<section class="card">${seg}
-    <form id="register-form" class="stack">
-      <div><label for="rg-user">Username</label><input id="rg-user" type="text" autocomplete="username" maxlength="20" required>
-        <p class="hint">This is the name your friends will see.</p></div>
-      <div><label for="rg-pass">Password</label><input id="rg-pass" type="password" autocomplete="new-password" minlength="6" required>
-        <p class="hint">At least 6 characters. Don’t reuse a password from another site.</p></div>
-      <div><label for="rg-goal">Daily word goal</label><input id="rg-goal" type="number" inputmode="numeric" min="1" max="${max}" step="1" required>
-        <p class="hint">You can change it, or switch to a weekly goal, in Profile.</p></div>
-      <div><label for="rg-title">Project title (optional)</label><input id="rg-title" type="text" maxlength="80"></div>
-      <button class="btn block" type="submit">Create account</button>
-    </form></section>`;
-}
-
-// ===== Render: dashboards =====
-function dashboardHTML(u, editable) {
-  const m = viewMonth(), cur = m === currentMonth(), st = stats(u, m);
-  const t = today(), ref = t < lastDay(m) ? t : lastDay(m);
-  const record = recordText(st.record);
-  let result;
-  if (cur) result = `${st.pct}% of ${monthName(m)}’s goal.`;
-  else if (st.remaining === 0) result = `Reached ${monthName(m)}’s goal.`;
-  else result = `Finished at ${st.pct}% of ${monthName(m)}’s goal.`;
-
-  let boxes;
-  if (cur) {
-    const p = pace(u), sk = streaks(u);
-    let needed;
-    if (st.remaining === 0) needed = '<div class="value ahead">Goal met</div>';
-    else if (st.daysLeft === 0) needed = `<div class="value">—</div><div class="sub">${fmt(st.remaining)} short</div>`;
-    else needed = `<div class="value">${fmt(st.needed)}</div><div class="sub">for ${plural(st.daysLeft, 'day')}</div>`;
-    boxes = `
-    <div class="stat"><div class="label">${p.label}</div><div class="value ${p.cls || ''}">${p.value}</div><div class="sub">${p.sub}</div></div>
-    <div class="stat"><div class="label">Needed / day</div>${needed}</div>
-    <div class="stat"><div class="label">Streak</div><div class="value">${plural(sk.current, 'day')}</div><div class="sub">${plural(sk.savers, 'saver')}</div></div>`;
-  } else {
-    boxes = `
-    <div class="stat"><div class="label">Wrote on</div><div class="value">${plural(st.daysWritten, 'day')}</div><div class="sub">of ${daysIn(m)}</div></div>
-    <div class="stat"><div class="label">Best day</div><div class="value">${st.bestDay ? fmt(st.bestDay) : '—'}</div><div class="sub">${st.bestDate ? shortDate(st.bestDate) : 'no words'}</div></div>
-    <div class="stat"><div class="label">Best streak</div><div class="value">${plural(st.longest, 'day')}</div><div class="sub">in a row</div></div>`;
-  }
-
-  return `
-  <section class="card hero">
-    <div class="row between who">
-      <div>
-        <h2>${esc(u.username)}</h2>
-        ${u.projectTitle ? `<p class="project">${esc(u.projectTitle)}</p>` : ''}
-      </div>
-      ${editable && cur ? '<button class="btn secondary small" data-action="share-me">Share</button>' : ''}
-    </div>
-    <div class="total"><span class="big">${fmt(st.total)}</span><span class="of">of ${fmt(st.goal)} words</span></div>
-    <div class="bar"><span style="width:${Math.min(100, st.pct)}%"></span></div>
-    <p class="muted small">${result} ${goalText(goalOn(u, ref))}${record ? `, met ${record}` : ''}.</p>
-    ${cur ? todayHTML(u, editable) : ''}
-  </section>
-  <section class="stats three">${boxes}
+  if (S.join && S.join.loading) return `${quoteHTML()}<section class="card"><p class="soft">Checking class code…</p></section>`;
+  if (S.join && S.join.cls) return signupHTML();
+  const codeError = S.join && S.join.error;
+  return `${quoteHTML()}
+  <section class="card">
+    <h2>Log in</h2>
+    <form data-form="login" class="stack" novalidate>
+      <div class="f"><label for="li-name">Your name</label><input id="li-name" name="username" autocomplete="username" autocapitalize="words" required></div>
+      <div class="f"><label for="li-pw">Password</label><input id="li-pw" name="password" type="password" autocomplete="current-password" required></div>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Log in</button>
+    </form>
   </section>
   <section class="card">
-    <h2>${monthName(m)}</h2>
-    ${calendarHTML(u, m, st.record, editable)}
-  </section>`;
-}
-
-// Today's progress (or this week's, for a weekly goal) inside the hero card. On your own dashboard it includes the Add box.
-function todayHTML(u, editable) {
-  const t = today();
-  if (t < cfg().start) return editable ? `<div class="hero-today"><p class="muted">Logging opens ${shortDate(cfg().start)}.</p></div>` : '';
-  const p = progressOn(u, t);
-  const met = p.g.goal > 0 && p.done >= p.g.goal;
-  const pct = p.g.goal ? Math.min(100, p.done / p.g.goal * 100) : 0;
-  return `<div class="hero-today">
-    <div class="row between"><strong>${met ? 'Goal met' : p.label}</strong><span class="count"><strong>${fmt(p.done)}</strong> of ${fmt(p.g.goal)}</span></div>
-    <div class="bar${met ? ' gold' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    ${editable ? `<form id="add-form" novalidate>
-      <label for="add-words">Words this session</label>
-      <div class="quick">
-        <input id="add-words" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-describedby="add-error">
-        <button class="btn" type="submit">Add</button>
-      </div>
-      <p class="field-error" id="add-error" hidden></p>
-    </form>` : ''}
-  </div>`;
-}
-
-function calendarHTML(u, m, record, editable) {
-  const t = today(), status = streaks(u).status;
-  const first = toDate(m + '-01').getDay();
-  let cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow" aria-hidden="true">${d.slice(0, 1)}</div>`).join('');
-  for (let i = 0; i < first; i++) cells += '<div></div>';
-  for (const date of monthDates(m)) {
-    const w = u.entries[date] || 0, g = goalOn(u, date), s = status[date];
-    const met = g.type === 'daily' && g.goal > 0 && w >= g.goal; // weekly goals are judged per week, below the grid
-    let cls = date > t ? 'future' : (met ? 'met' : (w > 0 ? 'partial' : (s === 'rest' || s === 'saved' ? s : 'none')));
-    if (date === t) cls += ' today';
-    if (editable && date === S.editDate) cls += ' selected';
-    const note = s === 'rest' ? 'rest day' : (s === 'saved' ? 'no words, kept by a Streak Saver' : 'no words');
-    const label = `${dateLabel(date)}: ${w ? words(w) : note}`;
-    const small = w ? shortWords(w) : (s === 'rest' ? 'Rest' : (s === 'saved' ? 'Saved' : ''));
-    const inner = `<span class="n">${dayOfMonth(date)}</span>${small ? `<span class="w">${small}</span>` : ''}`;
-    if (editable && date <= t) {
-      cells += `<button class="day ${cls}" data-action="pick-date" data-date="${date}" aria-label="${esc(label)}" aria-expanded="${date === S.editDate}" aria-controls="day-editor">${inner}</button>`;
-    } else {
-      cells += `<div class="day ${cls}" aria-label="${esc(label)}">${inner}</div>`;
-    }
-  }
-  let below = '';
-  if (editable && S.editDate) below = dayEditorHTML(u);
-  else if (editable && m + '-01' <= t) below = '<p class="hint">Tap a day to fix its count.</p>';
-  return `<div class="cal">${cells}</div>
-    <div class="legend"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Wrote</span><span><i></i>No words</span><span><i class="l-rest"></i>Rest</span><span><i class="l-saved"></i>Saved</span><span><i class="l-today"></i>Today</span></div>
-    ${below}
-    ${weeksHTML(record.weekList)}`;
-}
-
-// Weekly goals, one row per week that touches the month.
-function weeksHTML(list) {
-  if (!list.length) return '';
-  const status = { met: 'Goal met', missed: 'Missed', open: 'In progress' };
-  return `<h3 class="weeks-title">Weekly goal</h3>
-    <ul class="weeks">${list.map(w => `
-      <li><div class="row between"><strong>${weekLabel(w.start)}</strong><span class="status ${w.status}">${status[w.status]}</span></div>
-        <div class="count">${fmt(w.words)} of ${words(w.goal)}</div></li>`).join('')}
-    </ul>`;
-}
-
-// Opens under the calendar when you tap a day. Sets that day's total (unlike Add, which adds).
-function dayEditorHTML(u) {
-  const date = S.editDate, w = u.entries[date] || 0;
-  return `<section class="day-editor" id="day-editor" aria-label="Edit ${esc(dateLabel(date))}">
-    <div class="row between"><strong>${dateLabel(date)}</strong><span class="muted small">${w ? `${words(w)} logged` : 'Nothing logged'}</span></div>
-    <form id="day-form" class="stack" novalidate style="margin-top:10px">
-      <div><label for="day-words">Set this day’s total</label>
-        <input id="day-words" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${w || ''}" aria-describedby="day-error">
-        <p class="field-error" id="day-error" hidden></p></div>
-      <div class="row">
-        <button class="btn" type="submit">Save</button>
-        ${w ? '<button class="btn danger" type="button" data-action="delete-entry">Delete</button>' : ''}
-        <button class="btn plain" type="button" data-action="close-editor" style="margin-left:auto">Close</button>
-      </div>
+    <h3>New here?</h3>
+    <p class="soft small">Ask your teacher for your class link, or type your class code.</p>
+    <form data-form="code" novalidate>
+      <div class="f" style="margin-top:12px"><label for="jc-code">Class code</label><input id="jc-code" name="code" class="code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" value="${esc(S.join ? S.join.code : '')}" required></div>
+      <p class="err" role="alert">${esc(codeError || '')}</p>
+      <button class="btn ghost" type="submit" style="margin-top:12px">Continue</button>
     </form>
   </section>`;
 }
 
-function meHTML() {
-  const u = meUser();
-  if (!u) return '<p class="muted">Account not found.</p>';
-  return monthNavHTML() + dashboardHTML(u, true);
+function signupHTML() {
+  const { cls, open } = S.join;
+  const today = S.today;
+  const head = `<section class="card"><p>Joining <strong>${t(cls.name)}</strong> · ${t(studio())} · ${t(fRange(cls.start, cls.end))}</p></section>`;
+  if (!open) {
+    return `${quoteHTML()}${head}<section class="card stack"><p>This class has finished. Ask your teacher for the link to your new class.</p>
+      <button class="link" type="button" data-action="join-other">Enter a different code</button></section>`;
+  }
+  const max = S.config ? S.config.maxDailyGoal : 720;
+  return `${quoteHTML()}${head}
+  <section class="card">
+    ${today && today < cls.start ? `<p class="hint" style="margin:0 0 14px">Class starts ${t(fDay(cls.start))}. Set your goal now.</p>` : ''}
+    <form data-form="signup" novalidate>
+      <div class="f"><label for="su-name">Your name</label><input id="su-name" name="username" autocomplete="username" autocapitalize="words" maxlength="20" required>
+        <span class="help">First name and last initial, like Maya R.</span></div>
+      <div class="f"><label for="su-pw">Password</label><input id="su-pw" name="password" type="password" autocomplete="new-password" required>
+        <span class="help">At least 6 characters.</span></div>
+      <fieldset><legend>Your practice goal</legend>
+        <div class="seg" style="clear:both">
+          <label><input type="radio" name="goalType" id="su-daily" value="daily" checked> Daily</label>
+          <label><input type="radio" name="goalType" id="su-weekly" value="weekly"> Weekly</label>
+        </div>
+        <div class="f"><label for="su-goal" data-goal-label>Minutes a day</label><input id="su-goal" name="goal" class="n" inputmode="numeric" pattern="[0-9]*" value="20" data-max="${max}"></div>
+      </fieldset>
+      <div class="f" style="margin-top:16px"><label for="su-voice">Voice part (optional)</label>
+        <select id="su-voice" name="voicePart"><option value="">Choose later</option>${voiceOptions('')}</select></div>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit" style="margin-top:16px">Join class</button>
+    </form>
+    <button class="link" type="button" data-action="join-other">Not your class? Enter a different code</button>
+  </section>`;
 }
 
-function personHTML() {
-  const u = findUser(S.viewing);
-  if (!u) { S.viewing = null; return groupHTML(); }
-  return `<button class="btn plain" data-action="back">Back to group</button>${monthNavHTML()}${dashboardHTML(u, false)}`;
+function voiceOptions(current) {
+  const parts = (S.config && S.config.voiceParts) || L.VOICE_PARTS;
+  return parts.map(p => `<option${p === current ? ' selected' : ''}>${esc(p)}</option>`).join('');
 }
 
-// ===== Render: profile =====
-function profileHTML() {
-  const u = meUser();
-  if (!u) return '<p class="muted">Account not found.</p>';
-  const g = goalOn(u, today());
-  const history = u.goals.length > 1 ? `<section class="card">
-      <h2>Goal history</h2>
-      <ul class="entries-list">${u.goals.slice().reverse().map(x =>
-        `<li><span>${goalText(x)}</span><span class="muted small">from ${fullDate(x.from)}</span></li>`).join('')}</ul>
+// A join link opened while logged in (OV3).
+function rejoinHTML() {
+  if (S.join.loading) return `<section class="card"><p class="soft">Checking class code…</p></section>`;
+  const me = S.data.me;
+  const who = isAdmin() ? `${me.username} (admin)` : `${me.username} (${S.data.class.name}${S.data.today > S.data.class.end ? ', ended' : ''})`;
+  if (S.join.error) {
+    return `<section class="card stack"><p>${t(S.join.error)}</p><button class="btn ghost" type="button" data-action="join-stay">Back to my practice</button></section>`;
+  }
+  return `<section class="card stack">
+    <p>You’re logged in as <strong>${t(who)}</strong>. Log out and join <strong>${t(S.join.cls.name)}</strong>?</p>
+    <div class="row"><button class="btn" type="button" data-action="join-logout">Log out and join</button>
+    <button class="btn ghost" type="button" data-action="join-stay">Stay as ${t(me.username)}</button></div>
+  </section>`;
+}
+
+// ===== Student: My practice =====
+function studentOf(d) { return { username: d.me.username, voicePart: d.me.voicePart, joined: d.me.joined, goals: d.goals, entries: d.entries }; }
+
+function practiceHTML() {
+  const d = S.data;
+  return `${quoteHTML()}${dashboardHTML(studentOf(d), d.class, d.today, 'self')}`;
+}
+
+function statusText(cls, today) {
+  const s = L.classStatus(cls, today);
+  if (s.key === 'upcoming') return s.days === 1 ? 'Starts tomorrow' : `Starts in ${s.days} days`;
+  if (s.key === 'finished') return 'Finished';
+  return `Week ${s.week} of ${s.weeks}`;
+}
+
+// The student dashboard. mode 'self' is the student's own page; 'admin' is an admin looking at it.
+function dashboardHTML(st, cls, today, mode) {
+  const self = mode === 'self';
+  const status = L.classStatus(cls, today);
+  const sk = L.streak(st, cls, today);
+  const first = firstName(st.username);
+  const sub = [st.voicePart, cls.name].filter(Boolean).join(' · ');
+  let hero = `<div class="who"><h2>${t(st.username)}</h2><p class="sub">${t(sub)}</p></div>`;
+
+  if (status.key === 'finished') {
+    const total = L.classTotal(st, cls);
+    hero += `<p class="hint">${t(`${cls.name} is finished. ${self ? 'You' : first} practised ${plural(total, 'minute')}, and ${self ? 'your' : 'the'} longest streak was ${streakText(sk.longest, sk.unit)}. ${self ? 'Bravo!' : ''}`)}</p>`;
+  } else if (status.key === 'upcoming') {
+    const g = L.goalOn(st.goals, L.recordStart(cls, st.joined));
+    hero += `<p class="hint">${t(`${cls.name} starts ${fDay(cls.start)}.${self ? ' Come back then to add your practice.' : ''} Goal: ${L.goalText(g)}.`)}</p>`;
+  } else {
+    const p = L.progress(st, cls, today);
+    const met = p.done >= p.goal;
+    const pct = p.goal ? Math.min(100, p.done / p.goal * 100) : 0;
+    const word = p.type === 'weekly' ? 'this week’s' : 'today’s';
+    let line;
+    if (met) line = `<p class="metline">${self ? t(`Goal met! ${fmt(p.done)} of ${fmt(p.goal)} min. Bravo, ${first}.`) : t(`Goal met: ${fmt(p.done)} of ${fmt(p.goal)} min.`)}</p>`;
+    else if (sk.atRisk && sk.current > 0) {
+      const span = p.type === 'weekly' ? `${sk.current}-week` : `${sk.current}-day`;
+      line = `<p class="risk">${t(self ? `Practise ${p.type === 'weekly' ? 'this week' : 'today'} to keep your ${span} streak going.` : `The ${span} streak is at risk. Meeting ${word} goal keeps it.`)}</p>`;
+    } else {
+      const rest = p.goal - p.done;
+      const fresh = sk.current === 0 && sk.longest > 0 ? `New streak starts ${p.type === 'weekly' ? 'this week' : 'today'}. ` : '';
+      line = `<p class="togo">${t(`${fresh}${plural(rest, 'more minute')} to meet ${word} goal.${p.short ? ' (Short week.)' : ''}`)}</p>`;
+    }
+    hero += `<div class="todayrow"><strong>${p.label}</strong><span class="count"><b>${num(fmt(p.done))}</b> of ${num(fmt(p.goal))} min</span></div>
+      <div class="barwrap"><div class="bar" role="img" aria-label="${esc(`${p.done} of ${p.goal} minutes`)}"><span style="width:${pct}%"></span></div></div>${line}`;
+    if (self) {
+      const empty = !Object.keys(st.entries).length;
+      hero += `${empty ? '<p class="hint">Sing a little today and add your minutes here.</p>' : ''}
+      <form data-form="add" novalidate><fieldset><legend>Add practice</legend>
+        <div class="quick">
+          <div class="f"><label for="add-h">hours</label><input id="add-h" name="hours" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"></div>
+          <div class="f"><label for="add-m">minutes</label><input id="add-m" name="minutes" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"></div>
+          <button class="btn" type="submit">Add</button>
+        </div>
+        <p class="echo" aria-live="polite"></p><p class="err" role="alert"></p>
+      </fieldset></form>`;
+    }
+  }
+
+  // Stat tiles
+  const m = currentMonth(cls, today);
+  const ms = L.monthStats(st, cls, today, m);
+  const monthLabel = m === today.slice(0, 7) ? 'This month' : fMonth(m);
+  const tiles = `<section class="stats">
+    <div class="stat streak"><div class="label">Streak</div><div class="value">${sk.current > 0 ? t(streakText(sk.current, sk.unit)) : 'Start today'}</div><div class="s">best ${num(fmt(sk.longest))}</div></div>
+    <div class="stat"><div class="label">${t(monthLabel)}</div><div class="value">${num(fmt(ms.total))}</div><div class="s">${ms.goal ? `of ${num(fmt(ms.goal))} min` : 'min'}</div></div>
+  </section>`;
+
+  const readOnly = self && status.key === 'finished';
+  return `<section class="card hero">${hero}</section>${tiles}${calendarHTML(st, cls, today, mode, readOnly)}`;
+}
+
+function currentMonth(cls, today) {
+  const months = L.classMonths(cls);
+  const m = L.minDate(L.maxDate(today, cls.start), cls.end).slice(0, 7);
+  return months.includes(m) ? m : months[0];
+}
+
+function calendarHTML(st, cls, today, mode, readOnly) {
+  const months = L.classMonths(cls);
+  if (!S.month || !months.includes(S.month)) S.month = currentMonth(cls, today);
+  const m = S.month, i = months.indexOf(m);
+
+  // Days inside a weekly goal's met week show as met.
+  const weeks = L.weekRows(st, cls, today, m);
+  const weekMet = {};
+  weeks.forEach(w => { if (w.status === 'met') for (let d = w.start; d <= w.end; d = L.addDays(d, 1)) weekMet[d] = true; });
+
+  let cells = DAYS.map(d => `<div class="dow" aria-hidden="true">${d[0]}</div>`).join('');
+  const offset = L.dayOfWeek(`${m}-01`);
+  for (let k = 0; k < offset; k++) cells += '<div aria-hidden="true"></div>';
+  for (const date of L.monthDates(m)) {
+    const inside = date >= cls.start && date <= cls.end;
+    const future = date > today;
+    const mins = st.entries[date] || 0;
+    const g = L.goalOn(st.goals, date);
+    let state = 'none';
+    if (!inside) state = 'outside';
+    else if (future) state = 'future';
+    else if (mins > 0) state = (g.type === 'weekly' ? weekMet[date] : mins >= g.goal) ? 'met' : 'partial';
+    const classes = ['day', state, date === today ? 'today' : '', date === S.selected ? 'sel' : ''].filter(Boolean).join(' ');
+    const label = `${fDay(date)}: ${mins ? L.formatDuration(mins) : 'nothing logged'}${date === today ? ', today' : ''}${state === 'met' ? ', goal met' : ''}`;
+    const inner = `<span class="n">${num(Number(date.slice(8)))}</span>${mins && inside ? `<span class="w">${t(cellMinutes(mins))}</span>` : ''}`;
+    const tappable = inside && !future && !readOnly;
+    cells += tappable
+      ? `<button type="button" class="${classes}" data-action="pick-day" data-date="${date}" aria-label="${esc(label)}"${date === S.selected ? ' aria-pressed="true"' : ''}>${inner}</button>`
+      : `<div class="${classes}" aria-label="${esc(inside ? label : `${fDay(date)}: not in this class`)}" role="img">${inner}</div>`;
+  }
+
+  const weekList = weeks.length ? `<ul class="weeks" aria-label="Weekly goals">${weeks.map(w => `<li><span>${t(`${fShort(w.start)} – ${fShort(w.end)}`)}${w.short ? ' <span class="soft">(short week)</span>' : ''}</span>
+    <span>${num(fmt(w.done))} of ${num(fmt(w.goal))} min ${w.status === 'met' ? '<span class="ok">✓</span>' : w.status === 'open' ? '<span class="soft">so far</span>' : ''}</span></li>`).join('')}</ul>` : '';
+
+  return `<section class="card" id="calendar">
+    <div class="month">
+      <button type="button" class="step" data-action="month" data-dir="-1" aria-label="Previous month"${i <= 0 ? ' disabled' : ''}>‹</button>
+      <h3>${t(fMonth(m))}</h3>
+      <button type="button" class="step" data-action="month" data-dir="1" aria-label="Next month"${i >= months.length - 1 ? ' disabled' : ''}>›</button>
+    </div>
+    <div class="cal">${cells}</div>
+    <div class="legend" aria-hidden="true"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Practised</span><span><i></i>None</span><span><i class="l-today"></i>Today</span></div>
+    ${weekList}
+    ${S.selected && S.selected.slice(0, 7) === m && !readOnly ? dayEditorHTML(st, S.selected, mode) : ''}
+  </section>`;
+}
+
+function dayEditorHTML(st, date, mode) {
+  const mins = st.entries[date] || 0;
+  const h = Math.floor(mins / 60), mm = mins % 60;
+  return `<div class="editor">
+    <h4>${t(fDay(date))}</h4>
+    <p class="soft small">${mins ? t(`Logged: ${L.formatDuration(mins)}`) : 'Nothing logged'}</p>
+    <form data-form="day" data-date="${date}" data-who="${esc(mode === 'admin' ? st.username : '')}" novalidate style="margin-top:10px">
+      <div class="quick">
+        <div class="f"><label for="day-h">hours</label><input id="day-h" name="hours" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" value="${h || ''}"></div>
+        <div class="f"><label for="day-m">minutes</label><input id="day-m" name="minutes" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" value="${mins ? mm : ''}"></div>
+        <button class="btn" type="submit">Save</button>
+      </div>
+      <p class="echo" aria-live="polite"></p><p class="err" role="alert"></p>
+    </form>
+    <div class="row">${mins ? `<button type="button" class="link danger" data-action="day-delete" data-date="${date}" data-who="${esc(mode === 'admin' ? st.username : '')}">Delete this day</button>` : ''}
+      <button type="button" class="link" data-action="day-close">Close</button></div>
+  </div>`;
+}
+
+// ===== Student: Profile =====
+function studentProfileHTML() {
+  const d = S.data, cls = d.class, today = d.today;
+  const rs = L.recordStart(cls, d.me.joined);
+  const ref = L.maxDate(today, rs);
+  const goals = d.goals;
+  const current = L.goalOn(goals, ref);
+  const pending = goals.find(g => g.from > ref);
+  const ended = today > cls.end;
+  const maxFor = type => (type === 'weekly' ? (S.config.maxWeeklyGoal || 5040) : (S.config.maxDailyGoal || 720));
+  const shown = pending || current;
+
+  const pendingLine = pending
+    ? `<p class="hint">${t(pending.type !== current.type
+      ? `Your ${pending.type} goal of ${fmt(pending.goal)} min starts ${fDay(pending.from)}. Your streak starts again then.`
+      : `Your new goal of ${L.goalText(pending)} starts ${fDay(pending.from)}.`)}</p>` : '';
+
+  const goalForm = ended ? '' : `
+    <form data-form="goal" novalidate data-current="${current.type}">
+      <fieldset><legend>Change your goal</legend>
+        <div class="seg" style="clear:both">
+          <label><input type="radio" name="goalType" id="g-daily" value="daily"${shown.type === 'daily' ? ' checked' : ''}> Daily</label>
+          <label><input type="radio" name="goalType" id="g-weekly" value="weekly"${shown.type === 'weekly' ? ' checked' : ''}> Weekly</label>
+        </div>
+        <div class="f"><label for="g-goal" data-goal-label>${shown.type === 'weekly' ? 'Minutes a week' : 'Minutes a day'}</label>
+          <input id="g-goal" name="goal" class="n" inputmode="numeric" pattern="[0-9]*" value="${shown.goal}" data-max-daily="${maxFor('daily')}" data-max-weekly="${maxFor('weekly')}"></div>
+        <p class="note" aria-live="polite">${esc(typeNote(shown.type, current.type))}</p>
+        <p class="err" role="alert"></p>
+        <button class="btn" type="submit" style="margin-top:12px">Save goal</button>
+      </fieldset>
+    </form>`;
+
+  const history = goals.map(g => `<li>${t(`${fShort(g.from)}: ${L.goalText(g)}`)}${g.from > ref ? ` <span class="soft">${t(`(starts ${fDay(g.from)})`)}</span>` : ''}</li>`).join('');
+
+  return `<h1 class="sr">Profile</h1>
+  <section class="card">
+    <h2>Your goal</h2>
+    <p class="value" style="margin-top:6px">${t(L.goalText(current))}</p>
+    ${pendingLine}
+    ${goalForm}
+  </section>
+  <section class="card"><h3>Goal history</h3><ul class="plain">${history}</ul></section>
+  <section class="card"><h3>How streaks work</h3>
+    <ul class="plain rules">
+      <li>Meet your goal each day (or week) and your streak grows.</li>
+      <li>Missed one? Meet the next one and your streak carries on.</li>
+      <li>Miss two in a row and a new streak starts.</li>
+    </ul></section>
+  <section class="card"><h3>Voice part</h3>
+    <form data-form="voice" novalidate>
+      <div class="f"><label for="vp" class="sr">Voice part</label><select id="vp" name="voicePart"><option value="">Not chosen</option>${voiceOptions(d.me.voicePart)}</select></div>
+      <p class="err" role="alert"></p>
+      <button class="btn ghost" type="submit" style="margin-top:12px">Save voice part</button>
+    </form></section>
+  ${passwordCardHTML()}
+  <button class="btn ghost" type="button" data-action="logout">Log out</button>`;
+}
+
+// The note under the goal type: when a switch starts, and that the streak restarts.
+function typeNote(picked, currentType) {
+  const d = S.data;
+  if (!d || picked === currentType) return '';
+  const rs = L.recordStart(d.class, d.me.joined);
+  if (d.today <= rs) return '';
+  const from = L.dayOfWeek(d.today) === 0 ? d.today : L.nextSunday(d.today);
+  if (from > d.class.end) return 'Your class ends before next Sunday, so the goal type can’t change now.';
+  return `Your ${picked} goal starts ${fDay(from)}. Switching between daily and weekly starts a new streak.`;
+}
+
+function passwordCardHTML() {
+  return `<section class="card"><h3>Change password</h3>
+    <form data-form="password" novalidate>
+      <div class="f"><label for="pw-cur">Current password</label><input id="pw-cur" name="current" type="password" autocomplete="current-password"></div>
+      <div class="f"><label for="pw-new">New password</label><input id="pw-new" name="next" type="password" autocomplete="new-password"><span class="help">At least 6 characters.</span></div>
+      <p class="err" role="alert"></p>
+      <button class="btn ghost" type="submit" style="margin-top:12px">Change password</button>
+    </form></section>`;
+}
+
+// ===== Admin =====
+function adminHTML() {
+  if (S.view === 'profile') {
+    return `<h1 class="sr">Profile</h1><section class="card"><h2>${t(S.data.me.username)}</h2><p class="soft">Admin</p></section>
+      ${passwordCardHTML()}<button class="btn ghost" type="button" data-action="logout">Log out</button>`;
+  }
+  if (S.view === 'class' && S.classId) return classPageHTML();
+  if (S.view === 'student' && S.classId && S.studentName) return studentPageHTML();
+  return classesHTML();
+}
+
+function classesHTML() {
+  // Running classes first, then upcoming, then finished; newest start first within each.
+  const rank = c => ({ running: 0, upcoming: 1, finished: 2 })[L.classStatus(c, S.data.today).key];
+  const classes = S.data.classes.slice().sort((a, b) => rank(a) - rank(b) || (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
+  if (S.justCreated) classes.sort((a, b) => (a.id === S.justCreated ? -1 : b.id === S.justCreated ? 1 : 0));
+  const active = classes.filter(c => c.active), inactive = classes.filter(c => !c.active);
+  const none = !classes.length;
+  const form = none || S.newClassOpen ? `<section class="card">
+      <h2>${none ? 'Create your first class' : 'New class'}</h2>
+      ${classFormHTML('newClass', { name: '', start: '', end: '' }, none ? '' : 'cancel-new')}
     </section>` : '';
-  return `<section class="card">
-      <h2>Writing goal</h2>
-      <form id="goal-form" class="stack" novalidate>
-        <div><span class="field-label" id="goal-type-label">Goal type</span>
-          <div class="seg" role="group" aria-labelledby="goal-type-label">
-            <button type="button" data-action="goal-type" data-type="daily" aria-pressed="${g.type === 'daily'}">Daily</button>
-            <button type="button" data-action="goal-type" data-type="weekly" aria-pressed="${g.type === 'weekly'}">Weekly</button>
-          </div></div>
-        <div><label for="goal-words" id="goal-words-label">${goalLabel(g.type)}</label>
-          <input id="goal-words" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${fmt(g.goal)}" aria-describedby="goal-error">
-          <p class="field-error" id="goal-error" hidden></p>
-          <p class="hint" id="goal-hint">${goalHint(u, g.type, g.goal)}</p></div>
-        <button class="btn" type="submit">Save goal</button>
+  return `<div class="pagehead"><h1>Classes</h1>${none || S.newClassOpen ? '' : '<button class="btn auto slim" type="button" data-action="new-class">New class</button>'}</div>
+    ${form}
+    ${active.map(classRowHTML).join('')}
+    ${!none && !active.length ? '<section class="card"><p class="soft">No active classes. Create one for next term.</p></section>' : ''}
+    ${inactive.length ? `<button class="link" type="button" data-action="toggle-inactive" aria-expanded="${S.showInactive}">${S.showInactive ? 'Hide inactive' : `Show inactive (${num(inactive.length)})`}</button>
+      ${S.showInactive ? `<h2 class="sr">Inactive classes</h2>${inactive.map(classRowHTML).join('')}` : ''}` : ''}`;
+}
+
+function classFormHTML(kind, c, cancelAction) {
+  const p = kind === 'newClass' ? 'nc' : 'ec';
+  return `<form data-form="${kind}" novalidate>
+    <div class="f"><label for="${p}-name">Class name</label><input id="${p}-name" name="name" maxlength="60" value="${esc(c.name)}" placeholder="Spring Voice 2027"></div>
+    <div class="quick" style="grid-template-columns:1fr 1fr;margin-top:12px">
+      <div class="f"><label for="${p}-start">Start date</label><input id="${p}-start" name="start" type="date" value="${esc(c.start)}"></div>
+      <div class="f"><label for="${p}-end">End date</label><input id="${p}-end" name="end" type="date" value="${esc(c.end)}"></div>
+    </div>
+    <p class="err" role="alert"></p>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit">${kind === 'newClass' ? 'Create class' : 'Save changes'}</button>
+    ${cancelAction ? `<button class="btn ghost" type="button" data-action="${cancelAction}">Cancel</button>` : ''}</div>
+  </form>`;
+}
+
+function classRowHTML(c) {
+  const st = L.classStatus(c, S.data.today);
+  return `<article class="card classrow">
+    <div class="r1"><button type="button" class="link title" data-action="open-class" data-id="${esc(c.id)}">${t(c.name)}</button><span class="chip ${st.key}">${t(statusText(c, S.data.today))}</span></div>
+    <p class="soft small">${t(`${fRange(c.start, c.end)} · ${plural(c.studentCount, 'student')}`)}</p>
+    <div class="actions row"><button type="button" class="btn ghost slim auto" data-action="copy-link" data-code="${esc(c.code)}" id="copy-${esc(c.id)}">Copy join link</button></div>
+  </article>`;
+}
+
+function openClass() { return S.data.classes.find(c => c.id === S.classId); }
+
+function classPageHTML() {
+  const c = openClass();
+  if (!c) return classesHTML();
+  const cd = S.classData[c.id];
+  const st = L.classStatus(c, S.data.today);
+  const n = cd ? cd.students.length : c.studentCount;
+  const head = `<nav class="crumbs" aria-label="Breadcrumb"><button type="button" class="link" data-action="go-classes">Classes</button><span aria-hidden="true">›</span><span>${t(c.name)}</span></nav>
+  <section class="card">
+    <div class="r1 row" style="justify-content:space-between"><h1>${t(c.name)}</h1><span class="chip ${st.key}">${t(statusText(c, S.data.today))}</span></div>
+    <p class="soft" style="margin-top:6px">${t(`${fRange(c.start, c.end)} · ${plural(n, 'student')}`)}</p>
+    <p style="margin-top:6px">Join code <span class="code">${t(c.code)}</span></p>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="btn ghost slim" data-action="copy-link" data-code="${esc(c.code)}">Copy join link</button>
+      <button type="button" class="btn ghost slim" data-action="edit-class" aria-expanded="${S.editClass}">Edit</button>
+      <button type="button" class="btn slim" data-action="download"${cd && cd.students.length ? '' : ' disabled'}>Download report</button>
+    </div>
+    ${cd && !cd.students.length ? '<p class="soft small" style="margin-top:8px">The report is ready once a student joins.</p>' : ''}
+    ${S.editClass ? `<div class="editor">${classFormHTML('editClass', c, 'cancel-edit')}<p class="soft small" style="margin-top:8px">Moving the dates hides practice outside them but never deletes it.</p></div>` : ''}
+  </section>`;
+
+  if (!cd) {
+    return head + (S.classError
+      ? `<section class="card stack"><p>${t(S.classError)}</p><button class="btn" type="button" data-action="retry-class">Try again</button></section>`
+      : '<section class="card"><p class="soft">Loading students…</p></section>');
+  }
+  if (!cd.students.length) {
+    return `${head}<section class="card"><h2>Share this link with your students</h2>
+      <span class="biglink">${esc(joinLink(c.code))}</span>
+      <button type="button" class="btn" data-action="copy-link" data-code="${esc(c.code)}">Copy link</button></section>`;
+  }
+
+  const today = cd.today;
+  const rows = L.sortRoster(cd.students.map(s => Object.assign(L.rosterRow(s, cd.class, today), { student: s })), S.sort);
+  const sortOpts = [['nudge', 'Needs a nudge'], ['name', 'Name'], ['streak', 'Streak'], ['total', 'Class total']];
+  const sortHead = (key, label, cls) => `<th${cls ? ` class="${cls}"` : ''} scope="col"><button type="button" data-action="sort" data-sort="${key}" aria-pressed="${S.sort === key}">${label}</button></th>`;
+  return `${head}<section class="card">
+    <div class="sortbar"><label for="sort" class="soft small">Sort</label><select id="sort" data-change="sort">${sortOpts.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <ul class="rrows">${rows.map(r => rosterLineHTML(r, cd.class, today)).join('')}</ul>
+    <table class="rtable"><thead><tr>${sortHead('name', 'Student')}<th scope="col">Voice part</th><th scope="col">Goal</th><th scope="col">Today or week</th>${sortHead('streak', 'Streak')}${sortHead('total', 'Class total', 'n')}${sortHead('nudge', 'Last practised')}</tr></thead>
+      <tbody>${rows.map(r => rosterCellsHTML(r, cd.class, today)).join('')}</tbody></table>
+  </section>`;
+}
+
+// Line 2 of a phone row, and its warning state.
+function rosterStatus(r, cls, today) {
+  const st = L.classStatus(cls, today).key;
+  if (st === 'upcoming') return { text: `Goal: ${L.goalText(r.goal)}`, warn: false };
+  if (st === 'finished') return { text: `${fmt(r.total)} min in the class`, warn: false };
+  if (r.daysSince == null) return { text: 'No practice yet', warn: true };
+  if (r.daysSince >= 2) return { text: `${plural(r.daysSince, 'day')} since practice`, warn: true };
+  return { text: progressText(r.progress), warn: false };
+}
+
+function progressText(p) {
+  if (!p) return '';
+  return `${fmt(p.done)} of ${fmt(p.goal)} ${p.type === 'weekly' ? 'this week' : 'today'}${p.done >= p.goal ? ' ✓' : ''}`;
+}
+
+function rosterLineHTML(r, cls, today) {
+  const s = rosterStatus(r, cls, today);
+  const sk = r.streak.current ? streakText(r.streak.current, r.streak.unit) : '–';
+  return `<li><button type="button" class="rrow" data-action="open-student" data-name="${esc(r.username)}">
+    <span class="l1"><span>${t(r.username)}</span><span class="sk">${t(sk)}</span></span>
+    <span class="l2${s.warn ? ' warn' : ''}">${t(s.text)}${r.streak.atRisk && r.streak.current ? ' · streak at risk' : ''}</span></button></li>`;
+}
+
+function rosterCellsHTML(r, cls, today) {
+  const since = r.lastPractised ? `${fShort(r.lastPractised)}${r.daysSince ? ` (${plural(r.daysSince, 'day')} ago)` : ' (today)'}` : 'Never';
+  const sk = r.streak.current ? streakText(r.streak.current, r.streak.unit) : '–';
+  return `<tr><td><button type="button" class="open" data-action="open-student" data-name="${esc(r.username)}">${t(r.username)}</button></td>
+    <td>${t(r.voicePart || '–')}</td><td>${t(L.goalText(r.goal))}</td><td>${t(progressText(r.progress) || '–')}</td>
+    <td>${t(sk)}${r.streak.atRisk && r.streak.current ? ' <span class="warn small">at risk</span>' : ''}</td>
+    <td class="n">${num(fmt(r.total))}</td><td class="${r.daysSince == null || r.daysSince >= 2 ? 'warn' : ''}">${t(since)}</td></tr>`;
+}
+
+function studentPageHTML() {
+  const c = openClass(), cd = S.classData[S.classId];
+  if (!c || !cd) return classPageHTML();
+  const st = cd.students.find(s => s.username === S.studentName);
+  if (!st) { S.view = 'class'; return classPageHTML(); }
+  return `<nav class="crumbs" aria-label="Breadcrumb"><button type="button" class="link" data-action="go-classes">Classes</button><span aria-hidden="true">›</span>
+      <button type="button" class="link" data-action="open-class" data-id="${esc(c.id)}">${t(c.name)}</button><span aria-hidden="true">›</span><span>${t(st.username)}</span></nav>
+    ${dashboardHTML(st, cd.class, cd.today, 'admin')}
+    <section class="card"><h3>Admin tools</h3>
+      <p class="soft small">Tap a day in the calendar to add, change, or delete ${t(firstName(st.username))}’s minutes.</p>
+      <form data-form="resetPw" novalidate style="margin-top:12px">
+        <div class="f"><label for="rp">New password for ${t(st.username)}</label><input id="rp" name="newPassword" autocomplete="off"><span class="help">At least 6 characters. They’ll be logged out everywhere.</span></div>
+        <p class="err" role="alert"></p>
+        <button class="btn ghost" type="submit" style="margin-top:12px">Reset password</button>
       </form>
-      <p class="hint" style="margin-top:12px">A new goal counts from today. Earlier days keep the goal you had then, so your record stays honest.</p>
-    </section>
-    ${history}
-    <section class="card">
-      <h2>Streaks</h2>
-      <p>You have <strong>${plural(streaks(u).savers, 'Streak Saver')}</strong>. Your longest streak is <strong>${plural(streaks(u).longest, 'day')}</strong>.</p>
-      <ul class="rules">
-        <li>Sundays are rest days. Skipping one never breaks your streak, and writing on one adds to it.</li>
-        <li>Every ${SAVER_EVERY} days you write earns a Streak Saver, up to ${SAVER_CAP}. On ${shortDate(SAVER_TOP_UP)}, everyone was given at least ${SAVER_START}.</li>
-        <li>Miss any other day and a Streak Saver is used automatically, so your streak carries on. They’re only used when you have a streak going.</li>
-      </ul>
-    </section>
-    <section class="card">
-      <h2>Project</h2>
-      <form id="profile-form" class="stack">
-        <div><label for="pf-title">Project title</label><input id="pf-title" type="text" maxlength="80" value="${esc(u.projectTitle)}"></div>
-        <button class="btn secondary" type="submit">Save title</button>
-      </form>
-    </section>
-    <section class="card">
-      <h2>Account</h2>
-      <p class="muted small" style="margin-bottom:12px">Logged in as ${esc(u.username)}.</p>
-      <button class="btn secondary" data-action="logout">Log out</button>
+      <button type="button" class="btn danger" data-action="remove-student" style="margin-top:16px">Remove ${t(firstName(st.username))} from the class</button>
     </section>`;
 }
 
-function goalLabel(type) { return type === 'weekly' ? 'Words per week' : 'Words per day'; }
-function goalType() { const b = $('[data-action="goal-type"][aria-pressed="true"]'); return b ? b.dataset.type : 'daily'; }
-
-// What this month's goal becomes if the new goal starts today.
-function goalHint(u, type, n) {
-  if (!(n >= 1)) return '';
-  const m = currentMonth(), start = cfg().start, from = today() < start ? start : today();
-  const goals = u.goals.filter(x => x.from < from).concat({ from, type, goal: n });
-  return `That makes ${monthName(m)}’s goal ${words(monthGoal({ ...u, goals }, m))}.`;
+// ===== Goal-met moment (D3): once per day, or once per week for a weekly goal =====
+function celebrate(st, cls, today) {
+  const p = L.progress(st, cls, today);
+  const key = `pt_met_${st.username}_${p.type === 'weekly' ? L.weekStart(today) : today}`;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) {}
+  const fill = document.querySelector('.hero .bar span');
+  const wrap = document.querySelector('.hero .barwrap');
+  if (!fill || !wrap) return;
+  fill.classList.add('flash');
+  [0, 1, 2, 3].forEach(i => {
+    const n = document.createElement('span');
+    n.className = 'burst';
+    n.textContent = '♪';
+    n.setAttribute('aria-hidden', 'true');
+    n.style.left = `calc(100% - ${12 + i * 14}px)`;
+    n.style.animationDelay = `${i * 60}ms`;
+    wrap.appendChild(n);
+    setTimeout(() => n.remove(), 900);
+  });
 }
 
-function updateGoalForm() {
-  const type = goalType();
-  $('#goal-words-label').textContent = goalLabel(type);
-  $('#goal-hint').textContent = goalHint(meUser(), type, parseWords($('#goal-words').value));
-}
-
-// ===== Render: group =====
-function groupStats(m) {
-  const cur = m === currentMonth(), t = today();
-  const list = users().map(u => ({ u, st: stats(u, m), sk: cur ? streaks(u) : null, now: cur ? progressOn(u, t) : null }));
-  const total = list.reduce((a, x) => a + x.st.total, 0);
-  const goal = list.reduce((a, x) => a + x.st.goal, 0);
-  const todayWords = cur ? list.reduce((a, x) => a + (x.u.entries[t] || 0), 0) : 0;
-  return { list, total, goal, todayWords, pct: goal ? Math.floor(total / goal * 100) : 0 };
-}
-
-function sortedList(list) {
-  const key = S.sortBy === 'pct' ? (x => x.st.total / (x.st.goal || 1)) : (x => x.st.total);
-  return list.slice().sort((a, b) => key(b) - key(a) || a.u.username.localeCompare(b.u.username));
-}
-
-function groupHTML() {
-  const m = viewMonth(), cur = m === currentMonth(), g = groupStats(m);
-  const me = S.data.me.username;
-  const rows = sortedList(g.list).map((x, i) => {
-    const record = recordText(x.st.record, true);
-    const detail = [`${x.st.pct}% of ${fmt(x.st.goal)}.`, record ? `Met ${record}.` : '',
-      cur ? `Streak ${x.sk.current}. ${plural(x.sk.savers, 'Streak Saver')}. ${x.now.label} ${fmt(x.now.done)}.` : `Best streak ${x.st.longest}.`].filter(Boolean).join(' ');
-    return `
-    <li><button data-action="view" data-user="${esc(x.u.username)}" class="${x.u.username === me ? 'me' : ''}">
-      <span class="rank">${i + 1}</span>
-      <span class="name">${esc(x.u.username)}</span>
-      <span class="words">${fmt(x.st.total)}</span>
-      <span class="bar"><span style="width:${Math.min(100, x.st.pct)}%"></span></span>
-      <span class="detail">${detail}</span>
-    </button></li>`;
-  }).join('');
-
-  return `${monthNavHTML()}
-  ${monthOver(m) ? summaryHTML(g, m) : ''}
-  <section class="card hero">
-    <div class="row between who"><h2>Group</h2><button class="btn secondary small" data-action="share-group">Share</button></div>
-    <div class="total"><span class="big">${fmt(g.total)}</span><span class="of">of ${fmt(g.goal)} words</span></div>
-    <div class="bar"><span style="width:${Math.min(100, g.pct)}%"></span></div>
-    <p class="muted small">${g.pct}% of the combined goal. ${plural(g.list.length, 'writer')}.${cur ? ` ${fmt(g.todayWords)} words today.` : ''}</p>
-  </section>
-  <section class="card">
-    <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">Leaderboard</h2></div>
-    <div class="seg" role="group" aria-label="Sort leaderboard" style="margin-bottom:6px">
-      <button data-action="sort" data-sort="total" aria-pressed="${S.sortBy === 'total'}">Total words</button>
-      <button data-action="sort" data-sort="pct" aria-pressed="${S.sortBy === 'pct'}">% of goal</button>
-    </div>
-    ${g.list.length ? `<ol class="board">${rows}</ol>` : '<p class="muted">No one has registered yet.</p>'}
-    <p class="hint">Tap a name to see their progress.</p>
-  </section>`;
-}
-
-function summaryHTML(g, m) {
-  if (!g.list.length) return '';
-  const met = g.list.filter(x => x.st.goal && x.st.total >= x.st.goal).map(x => x.u.username);
-  const streak = g.list.slice().sort((a, b) => b.st.longest - a.st.longest)[0];
-  const days = g.list.slice().sort((a, b) => b.st.daysWritten - a.st.daysWritten)[0];
-  const best = g.list.slice().sort((a, b) => b.st.bestDay - a.st.bestDay)[0];
-  return `<section class="card summary">
-    <h2>${monthName(m)} summary</h2>
-    <dl>
-      <div><dt>Group total</dt><dd>${fmt(g.total)} words (${g.pct}% of the combined goal)</dd></div>
-      <div><dt>Reached their goal</dt><dd>${met.length ? met.map(esc).join(', ') : 'No one'}</dd></div>
-      <div><dt>Longest streak</dt><dd>${streak.st.longest ? `${esc(streak.u.username)}, ${streak.st.longest} days` : 'None'}</dd></div>
-      <div><dt>Most days written</dt><dd>${days.st.daysWritten ? `${esc(days.u.username)}, ${days.st.daysWritten} days` : 'None'}</dd></div>
-      <div><dt>Best single day</dt><dd>${best.st.bestDay ? `${esc(best.u.username)}, ${fmt(best.st.bestDay)} words on ${dateLabel(best.st.bestDate)}` : 'None'}</dd></div>
-    </dl>
-  </section>`;
-}
-
-// ===== Render: admin =====
-function adminHTML() {
-  const list = users().slice().sort((a, b) => a.username.localeCompare(b.username));
-  if (!list.length) return '<section class="card"><h2>Admin</h2><p class="muted">No users yet.</p></section>';
-  if (!S.adminUser || !findUser(S.adminUser)) S.adminUser = list[0].username;
-  const u = findUser(S.adminUser);
-  const isSelf = u.username === S.data.me.username;
-  const t = today(), start = cfg().start;
-  if (!S.adminDate || S.adminDate > t || S.adminDate < start) S.adminDate = t < start ? start : t;
-  const m = S.adminDate.slice(0, 7);
-
-  const entries = Object.entries(u.entries).filter(([date]) => date.startsWith(m)).sort((a, b) => a[0].localeCompare(b[0]));
-  const entryRows = entries.length ? entries.map(([date, w]) => `
-    <li><span>${dateLabel(date)}: <strong>${fmt(w)}</strong></span>
-      <span class="row"><button class="btn secondary small" data-action="admin-edit" data-date="${date}">Edit</button>
-      <button class="btn danger small" data-action="admin-delete" data-date="${date}">Delete</button></span></li>`).join('')
-    : '<li class="muted">No entries.</li>';
-
-  return `<section class="card">
-      <h2>Admin</h2>
-      <label for="ad-user">User</label>
-      <select id="ad-user">${list.map(x => `<option value="${esc(x.username)}" ${x.username === u.username ? 'selected' : ''}>${esc(x.username)}</option>`).join('')}</select>
-      <p class="hint">Goal: ${goalText(goalOn(u, t))}. ${u.projectTitle ? 'Project: ' + esc(u.projectTitle) + '.' : ''}</p>
-    </section>
-    <section class="card">
-      <h2>Add or change an entry</h2>
-      ${t < start ? `<p class="muted">Entries open ${shortDate(start)}.</p>` : `
-      <form id="admin-entry-form" class="stack">
-        <div><label for="ad-date">Day</label><input id="ad-date" type="date" min="${start}" max="${t}" value="${S.adminDate}" required></div>
-        <div><label for="ad-words">Words</label><input id="ad-words" type="number" inputmode="numeric" min="0" max="${cfg().maxDailyWords}" step="1" value="${u.entries[S.adminDate] || ''}" required></div>
-        <button class="btn" type="submit">Save entry</button>
-      </form>`}
-    </section>
-    <section class="card">
-      <h2>Entries in ${monthLabel(m)}</h2>
-      <ul class="entries-list">${entryRows}</ul>
-      <p class="hint">Pick a day in another month above to see that month.</p>
-    </section>
-    <section class="card">
-      <h2>Reset password</h2>
-      <form id="admin-reset-form" class="stack">
-        <div><label for="ad-pass">New password for ${esc(u.username)}</label><input id="ad-pass" type="text" minlength="6" autocomplete="off" required>
-          <p class="hint">This logs them out on every device. Send them the new password directly.</p></div>
-        <button class="btn secondary" type="submit">Reset password</button>
-      </form>
-    </section>
-    ${isSelf ? '' : `<section class="card">
-      <h2>Remove user</h2>
-      <p class="muted small" style="margin-bottom:12px">Deletes ${esc(u.username)}’s account and all their entries. This can’t be undone.</p>
-      <button class="btn danger" data-action="admin-remove">Remove ${esc(u.username)}</button>
-    </section>`}`;
-}
-
-// ===== Share =====
-function shareMeText() {
-  const u = meUser(), t = today(), m = currentMonth(), st = stats(u, m), p = pace(u), now = progressOn(u, t), sk = streaks(u);
-  return [
-    `${u.username}: ${monthName(m)}, day ${dayOfMonth(t)} of ${daysIn(m)}`,
-    u.projectTitle ? `Project: ${u.projectTitle}` : null,
-    `Total: ${fmt(st.total)} / ${fmt(st.goal)} (${st.pct}%)`,
-    `${now.label}: ${fmt(now.done)} / ${fmt(now.g.goal)}`,
-    p.share ? `Pace: ${p.share}` : null,
-    `Streak: ${plural(sk.current, 'day')} (${plural(sk.savers, 'Streak Saver')})`
-  ].filter(Boolean).join('\n');
-}
-
-function shareGroupText() {
-  const m = viewMonth(), cur = m === currentMonth(), g = groupStats(m);
-  const head = cur ? `Group: ${monthName(m)}, day ${dayOfMonth(today())} of ${daysIn(m)}` : `Group: ${monthLabel(m)}, final`;
-  const lines = sortedList(g.list).map((x, i) =>
-    `${i + 1}. ${x.u.username}: ${fmt(x.st.total)} (${x.st.pct}%)${cur ? `, streak ${x.sk.current}` : ''}`);
-  return [head, `Total: ${fmt(g.total)} / ${fmt(g.goal)} (${g.pct}%)`, '', ...lines, '', location.href.split('#')[0]].join('\n');
-}
-
-async function share(text) {
-  if (navigator.share) {
-    try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+// ===== Report (xlsx) =====
+let writerLoad = null;
+function loadWriter() {
+  if (window.XlsxWriter) return Promise.resolve();
+  if (!writerLoad) {
+    writerLoad = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'xlsx-writer.js';
+      s.onload = () => (window.XlsxWriter ? resolve() : reject(new Error('missing')));
+      s.onerror = () => { s.remove(); reject(new Error('load')); };
+      document.head.appendChild(s);
+    }).catch(e => { writerLoad = null; throw e; });
   }
+  return writerLoad;
+}
+
+async function downloadReport(button) {
+  const cd = S.classData[S.classId];
+  if (!cd || !cd.students.length) return;
+  const label = button.textContent;
+  button.textContent = 'Preparing…';
+  button.disabled = true;
   try {
-    await navigator.clipboard.writeText(text);
-    toast('Copied. Paste it into WhatsApp.');
+    await loadWriter();
+    const rows = L.reportRows(cd.class, cd.students, cd.today);
+    const bytes = window.XlsxWriter.buildXlsx([{ name: 'Summary', rows: rows.summary }, { name: 'Daily log', rows: rows.log }]);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${cd.class.name.replace(/[\\/:*?"<>|]+/g, ' ').trim()} report ${cd.today}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Report downloaded');
   } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('Copied. Paste it into WhatsApp.'); } catch (_) { toast('Couldn’t copy. Try again.'); }
-    ta.remove();
+    toast('Couldn’t load the report tool. Try again.');
+  } finally {
+    button.textContent = label;
+    button.disabled = false;
   }
 }
 
-// ===== Logging words =====
-function wordsError(n, allowZero) {
-  if (Number.isNaN(n) || (n === 0 && !allowZero)) return 'Enter a whole number of words.';
-  if (n > cfg().maxDailyWords) return `That’s more than the ${fmt(cfg().maxDailyWords)}-word daily limit.`;
-  return '';
-}
-
-function showFieldError(inputId, msg) {
-  const input = $('#' + inputId), err = $('#' + input.getAttribute('aria-describedby'));
-  err.textContent = msg;
-  err.hidden = !msg;
-  input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-  if (msg) input.focus();
-}
-
-// The form may be gone if the request logged them out, so check before touching it.
-function setButtonText(sel, text) { const b = $(sel); if (b) b.textContent = text; }
-
-async function addWords() {
-  if (S.busy) return;
-  const n = parseWords($('#add-words').value);
-  const err = wordsError(n, false);
-  showFieldError('add-words', err);
-  if (err) return;
-  const shownDate = today();
-  $('#add-form .btn').textContent = 'Adding…';
-  let out;
+async function copyLink(code) {
+  const link = joinLink(code);
   try {
-    out = await run('addWords', { words: n });
-  } catch (_) {
-    setButtonText('#add-form .btn', 'Add'); // the typed number stays so they can retry
-    return;
+    await navigator.clipboard.writeText(link);
+    toast('Join link copied. Send it to your students.');
+  } catch (e) {
+    window.prompt('Copy this join link:', link);
   }
-  const a = out.added, p = progressOn(meUser(), a.date), goal = p.g.goal;
-  let msg;
-  if (a.date !== shownDate) msg = `Added ${words(a.words)} to ${dateLabel(a.date)}.`;
-  else if (p.done - a.words < goal && p.done >= goal) msg = `${p.g.type === 'weekly' ? 'Weekly' : 'Daily'} goal met! ${fmt(p.done)} of ${fmt(goal)}`;
-  else msg = `Added ${words(a.words)}. ${p.label}: ${fmt(p.done)} of ${fmt(goal)}.`;
-  toast(msg, { label: 'Undo', onClick: () => undoAdd(a) });
 }
 
-async function undoAdd(a) {
-  try {
-    const out = await run('addWords', { words: -a.words });
-    if (out) {
-      const p = progressOn(meUser(), out.added.date);
-      toast(`Undone. ${p.label}: ${fmt(p.done)} of ${fmt(p.g.goal)}.`);
-    }
-  } catch (_) { /* error already shown */ }
-}
-
-async function saveDay() {
-  if (S.busy) return;
-  const n = parseWords($('#day-words').value);
-  const err = wordsError(n, true);
-  showFieldError('day-words', err);
-  if (err) return;
-  const date = S.editDate;
-  $('#day-form .btn').textContent = 'Saving…';
-  try {
-    await run('saveEntry', { date, words: n });
-  } catch (_) {
-    setButtonText('#day-form .btn', 'Save');
-    return;
-  }
-  closeEditor();
-  toast(`${dateLabel(date)} updated.`);
-}
-
-function closeEditor() {
-  const date = S.editDate;
-  S.editDate = null;
-  render();
-  const day = document.querySelector(`[data-action="pick-date"][data-date="${date}"]`);
-  if (day) day.focus();
-}
-
-async function saveGoal() {
-  if (S.busy) return;
-  const type = goalType(), n = parseWords($('#goal-words').value);
-  const max = type === 'weekly' ? cfg().maxWeeklyGoal : cfg().maxDailyGoal;
-  let err = '';
-  if (!(n >= 1)) err = 'Enter a whole number of words.';
-  else if (n > max) err = `A ${type} goal can be up to ${fmt(max)} words.`;
-  showFieldError('goal-words', err);
-  if (err) return;
-  const g = goalOn(meUser(), today());
-  if (g.type === type && g.goal === n) { toast('That’s already your goal.'); return; }
-  $('#goal-form button[type=submit]').textContent = 'Saving…';
-  try {
-    await run('setGoal', { type, goal: n }, 'Goal saved. It counts from today.');
-  } catch (_) {
-    setButtonText('#goal-form button[type=submit]', 'Save goal');
-  }
+// ===== Time entry echo: "= 1 h 30 min" =====
+function updateEcho(form) {
+  const echo = form.querySelector('.echo');
+  if (!echo) return;
+  const h = form.hours.value.trim(), m = form.minutes.value.trim();
+  const r = L.parseDuration(h, m);
+  echo.innerHTML = r.ok && (h || Number(m) > 59) ? `= ${t(L.formatDuration(r.minutes))}` : '';
 }
 
 // ===== Events =====
@@ -1078,150 +1007,267 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const a = el.dataset.action;
-  try {
-    if (a === 'tab') { S.tab = el.dataset.tab; S.viewing = null; S.editDate = null; render(); window.scrollTo(0, 0); }
-    else if (a === 'auth-mode') { S.authMode = el.dataset.mode; render(); }
-    else if (a === 'view') {
-      if (el.dataset.user === S.data.me.username) { S.tab = 'me'; S.viewing = null; }
-      else S.viewing = el.dataset.user;
-      render(); window.scrollTo(0, 0);
-    }
-    else if (a === 'back') { S.viewing = null; S.tab = 'group'; render(); }
-    else if (a === 'sort') { S.sortBy = el.dataset.sort; render(); }
-    else if (a === 'month') {
-      const step = Number(el.dataset.step);
-      const m = step ? shiftMonth(viewMonth(), step) : currentMonth();
-      S.month = m === currentMonth() ? null : m;
-      S.editDate = null;
+
+  if (a === 'tab') {
+    S.view = el.dataset.tab;
+    S.selected = null;
+    if (S.view === 'classes') { S.classId = null; S.studentName = null; }
+    render();
+    window.scrollTo(0, 0);
+  } else if (a === 'month') {
+    const months = L.classMonths(dashClass());
+    const i = months.indexOf(S.month) + Number(el.dataset.dir);
+    if (i >= 0 && i < months.length) { S.month = months[i]; S.selected = null; render(); }
+  } else if (a === 'pick-day') {
+    S.selected = S.selected === el.dataset.date ? null : el.dataset.date;
+    render();
+    const input = document.getElementById('day-m');
+    if (input) input.focus();
+  } else if (a === 'day-close') {
+    S.selected = null;
+    render();
+  } else if (a === 'day-delete') {
+    const date = el.dataset.date, who = el.dataset.who;
+    const out = who
+      ? await run('adminDeleteEntry', { username: who, date })
+      : await run('deleteEntry', { date });
+    if (out) { S.selected = null; render(); toast(t(`${fDay(date)} cleared.`)); }
+  } else if (a === 'logout') {
+    try { await api('logout'); } catch (err) { /* logged out locally either way */ }
+    setToken(null);
+    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentName: null, selected: null, month: null });
+    render();
+  } else if (a === 'retry') {
+    S.loadError = null;
+    render();
+    loadState();
+  } else if (a === 'join-other') {
+    const code = S.join ? S.join.code : '';
+    S.join = null;
+    clearJoinParam();
+    render();
+    const input = $('#jc-code');
+    if (input) { input.value = ''; input.focus(); }
+    void code;
+  } else if (a === 'join-stay') {
+    S.join = null;
+    clearJoinParam();
+    render();
+  } else if (a === 'join-logout') {
+    try { await api('logout'); } catch (err) { /* fine */ }
+    setToken(null);
+    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentName: null, selected: null, month: null });
+    render();
+  } else if (a === 'toggle-inactive') {
+    S.showInactive = !S.showInactive;
+    render();
+  } else if (a === 'new-class') {
+    S.newClassOpen = true;
+    render();
+    $('#nc-name').focus();
+  } else if (a === 'cancel-new') {
+    S.newClassOpen = false;
+    render();
+  } else if (a === 'open-class') {
+    Object.assign(S, { view: 'class', classId: el.dataset.id, studentName: null, editClass: false, selected: null, month: null, justCreated: null });
+    render();
+    window.scrollTo(0, 0);
+    loadClass(el.dataset.id);
+  } else if (a === 'retry-class') {
+    S.classError = null;
+    render();
+    loadClass(S.classId);
+  } else if (a === 'go-classes') {
+    Object.assign(S, { view: 'classes', classId: null, studentName: null, editClass: false, selected: null });
+    render();
+  } else if (a === 'copy-link') {
+    copyLink(el.dataset.code);
+  } else if (a === 'edit-class') {
+    S.editClass = !S.editClass;
+    render();
+    if (S.editClass) $('#ec-name').focus();
+  } else if (a === 'cancel-edit') {
+    S.editClass = false;
+    render();
+  } else if (a === 'download') {
+    downloadReport(el);
+  } else if (a === 'sort') {
+    S.sort = el.dataset.sort;
+    render();
+  } else if (a === 'open-student') {
+    Object.assign(S, { view: 'student', studentName: el.dataset.name, selected: null, month: null });
+    render();
+    window.scrollTo(0, 0);
+  } else if (a === 'remove-student') {
+    const c = openClass(), name = S.studentName;
+    if (!window.confirm(`Remove ${name} from ${c.name}? This deletes all of their practice and can’t be undone.`)) return;
+    const out = await run('adminRemoveStudent', { username: name });
+    if (out) {
+      Object.assign(S, { view: 'class', studentName: null, selected: null });
+      S.data.classes.forEach(k => { if (k.id === c.id) k.studentCount = out.students.length; });
       render();
-      // Keep focus on the arrow they pressed, or the other one if it just became disabled.
-      const same = $(`[data-action="month"][data-step="${step}"]`);
-      const back = (same && !same.disabled) ? same : $('.month-nav .step:not(:disabled)');
-      if (back) back.focus();
+      toast(t(`${name} was removed.`));
     }
-    else if (a === 'goal-type') {
-      document.querySelectorAll('[data-action="goal-type"]').forEach(b => b.setAttribute('aria-pressed', b === el));
-      updateGoalForm();
-    }
-    else if (a === 'pick-date') {
-      if (S.editDate === el.dataset.date) { closeEditor(); return; }
-      S.editDate = el.dataset.date; render();
-      $('#day-words').focus();
-    }
-    else if (a === 'close-editor') closeEditor();
-    else if (a === 'delete-entry') {
-      if (!confirm(`Delete your entry for ${dateLabel(S.editDate)}?`)) return;
-      await run('deleteEntry', { date: S.editDate }, 'Entry deleted.');
-      closeEditor();
-    }
-    else if (a === 'share-me') share(shareMeText());
-    else if (a === 'share-group') share(shareGroupText());
-    else if (a === 'logout') {
-      try { await api('logout'); } catch (_) {}
-      setToken(null); S.data = null; S.tab = 'me'; S.viewing = null; S.month = null; S.editDate = null; render();
-    }
-    else if (a === 'admin-edit') { S.adminDate = el.dataset.date; render(); $('#ad-words') && $('#ad-words').focus(); }
-    else if (a === 'admin-delete') {
-      if (!confirm(`Delete ${S.adminUser}’s entry for ${dateLabel(el.dataset.date)}?`)) return;
-      await run('adminDeleteEntry', { username: S.adminUser, date: el.dataset.date }, 'Entry deleted.');
-    }
-    else if (a === 'admin-remove') {
-      if (!confirm(`Remove ${S.adminUser} and all their entries? This can’t be undone.`)) return;
-      await run('adminRemoveUser', { username: S.adminUser }, 'User removed.');
-      S.adminUser = null; render();
-    }
-  } catch (_) { /* error already shown */ }
+  }
 });
 
+// The class shown in the calendar: the student's own, or the open class for an admin.
+function dashClass() {
+  if (!isAdmin()) return S.data.class;
+  return S.classData[S.classId].class;
+}
+
 document.addEventListener('change', e => {
-  const id = e.target.id;
-  if (id === 'ad-user') { S.adminUser = e.target.value; render(); }
-  else if (id === 'ad-date') {
-    // Typing a date fires change for partial years like 0002, so ignore anything out of range.
-    const v = e.target.value;
-    if (v && v >= cfg().start && v <= today()) { S.adminDate = v; render(); }
+  const el = e.target;
+  if (el.dataset.change === 'sort') { S.sort = el.value; render(); $('#sort').focus(); return; }
+  if (el.name === 'goalType') {
+    const form = el.form;
+    const label = form.querySelector('[data-goal-label]');
+    if (label) label.textContent = el.value === 'weekly' ? 'Minutes a week' : 'Minutes a day';
+    // Keep the same pace: 30 a day is 210 a week.
+    const input = form.elements.goal, n = Number(input.value);
+    if (Number.isInteger(n) && n > 0) input.value = el.value === 'weekly' ? n * 7 : Math.max(1, Math.round(n / 7));
+    if (form.dataset.form === 'goal') form.querySelector('.note').textContent = typeNote(el.value, form.dataset.current);
   }
 });
 
 document.addEventListener('input', e => {
-  if (e.target.id === 'goal-words') updateGoalForm();
+  const form = e.target.form;
+  if (!form) return;
+  if (form.dataset.form === 'add' || form.dataset.form === 'day') { updateEcho(form); showErr(form, ''); }
 });
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && S.editDate && $('#day-editor')) closeEditor();
-});
-
-// The Undo toast stays up while it's hovered or focused.
-$('#toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
-$('#toast').addEventListener('focusin', () => clearTimeout(toastTimer));
-$('#toast').addEventListener('mouseleave', () => { if ($('#toast').classList.contains('show')) armToast(); });
-$('#toast').addEventListener('focusout', () => { if ($('#toast').classList.contains('show')) armToast(); });
 
 document.addEventListener('submit', async e => {
   e.preventDefault();
-  const id = e.target.id;
-  try {
-    if (id === 'login-form') {
-      await run('login', { username: $('#li-user').value, password: $('#li-pass').value });
-      await loadState();
+  const form = e.target;
+  const kind = form.dataset.form;
+  const v = name => (form.elements[name] ? form.elements[name].value : '');
+
+  if (kind === 'login') {
+    if (!v('username').trim() || !v('password')) return showErr(form, 'Enter your name and password.');
+    const out = await run('login', { username: v('username'), password: v('password') }, { form, busy: 'Logging in…' });
+    if (out) { S.view = isAdmin() ? 'classes' : 'practice'; render(); }
+  } else if (kind === 'code') {
+    const code = v('code').trim().toUpperCase();
+    if (!code) return showErr(form, 'Type the code your teacher gave you.');
+    await loadJoin(code);
+    if (S.join && S.join.cls) { const n = $('#su-name'); if (n) n.focus(); }
+  } else if (kind === 'signup') {
+    const type = form.querySelector('input[name=goalType]:checked').value;
+    const goal = Number(v('goal'));
+    const max = type === 'weekly' ? (S.config.maxWeeklyGoal || 5040) : (S.config.maxDailyGoal || 720);
+    if (!(Number.isInteger(goal) && goal >= 1 && goal <= max)) return showErr(form, `Pick a goal from 1 to ${max} minutes.`);
+    const out = await run('register', {
+      code: S.join.code, username: v('username'), password: v('password'), goalType: type, goal, voicePart: v('voicePart'),
+    }, { form, busy: 'Joining…' });
+    if (out) {
+      S.join = null;
+      S.view = 'practice';
+      clearJoinParam();
+      render();
+      window.scrollTo(0, 0);
     }
-    else if (id === 'register-form') {
-      await run('register', {
-        username: $('#rg-user').value, password: $('#rg-pass').value,
-        dailyGoal: Number($('#rg-goal').value), projectTitle: $('#rg-title').value
-      });
-      await loadState();
+  } else if (kind === 'add') {
+    const r = L.parseDuration(v('hours'), v('minutes'));
+    if (!r.ok) return showErr(form, r.error);
+    const d = S.data, before = L.progress(studentOf(d), d.class, d.today), dayBefore = d.today;
+    const out = await run('addMinutes', { minutes: r.minutes }, { form, busy: 'Adding…' });
+    if (!out) return;
+    render();
+    const added = out.added, now = S.data, st = studentOf(now), p = L.progress(st, now.class, now.today);
+    const dur = L.formatDuration(Math.abs(added.minutes));
+    const crossed = now.today === dayBefore && before.done < before.goal && p.done >= p.goal;
+    let msg = added.date !== dayBefore ? `Added ${dur} to ${fDay(added.date)}.` : crossed ? `Added ${dur}.` : `Added ${dur}. ${p.label}: ${fmt(p.done)} of ${fmt(p.goal)} min.`;
+    if (crossed) celebrate(st, now.class, now.today);
+    toast(t(msg), { label: 'Undo', onClick: () => undoAdd(added) });
+  } else if (kind === 'day') {
+    const r = L.parseDuration(v('hours'), v('minutes'));
+    if (!r.ok) return showErr(form, r.error);
+    const date = form.dataset.date, who = form.dataset.who;
+    const out = who
+      ? await run('adminSaveEntry', { username: who, date, minutes: r.minutes }, { form, busy: 'Saving…' })
+      : await run('saveEntry', { date, minutes: r.minutes }, { form, busy: 'Saving…' });
+    if (out) { S.selected = null; render(); toast(t(`${fDay(date)} updated.`)); }
+  } else if (kind === 'goal') {
+    const type = form.querySelector('input[name=goalType]:checked').value;
+    const goal = Number(v('goal'));
+    const max = Number(form.elements.goal.dataset[type === 'weekly' ? 'maxWeekly' : 'maxDaily']);
+    if (!(Number.isInteger(goal) && goal >= 1 && goal <= max)) return showErr(form, `Pick a goal from 1 to ${fmt(max)} minutes.`);
+    const out = await run('setGoal', { type, goal }, { form, busy: 'Saving…' });
+    if (out) {
+      render();
+      const pending = out.goals.find(g => g.from > L.maxDate(out.today, L.recordStart(out.class, out.me.joined)));
+      toast(t(pending ? `Saved. Your new goal starts ${fDay(pending.from)}.` : 'Goal saved.'));
     }
-    else if (id === 'add-form') await addWords();
-    else if (id === 'day-form') await saveDay();
-    else if (id === 'goal-form') await saveGoal();
-    else if (id === 'profile-form') {
-      await run('updateProfile', { projectTitle: $('#pf-title').value }, 'Title saved.');
+  } else if (kind === 'voice') {
+    const out = await run('updateProfile', { voicePart: v('voicePart') }, { form, busy: 'Saving…' });
+    if (out) { render(); toast('Voice part saved.'); }
+  } else if (kind === 'password') {
+    if (v('next').length < 6) return showErr(form, 'Your new password needs at least 6 characters.');
+    const out = await run('changePassword', { current: v('current'), next: v('next') }, { form, busy: 'Saving…' });
+    if (out) { render(); toast('Password changed. Your other devices are logged out.'); }
+  } else if (kind === 'newClass' || kind === 'editClass') {
+    const body = { name: v('name').trim(), start: v('start'), end: v('end') };
+    if (!body.name) return showErr(form, 'Give the class a name.');
+    if (!body.start || !body.end) return showErr(form, 'Pick a start and an end date.');
+    if (body.end < body.start) return showErr(form, 'The end date must be on or after the start date.');
+    if (kind === 'newClass') {
+      const out = await run('createClass', body, { form, busy: 'Creating…' });
+      if (out) {
+        S.newClassOpen = false;
+        S.justCreated = out.created;
+        render();
+        const copy = document.getElementById(`copy-${out.created}`);
+        if (copy) copy.focus();
+        toast('Class created. Copy the join link for your students.');
+      }
+    } else {
+      const out = await run('updateClass', { id: S.classId, ...body }, { form, busy: 'Saving…' });
+      if (out) { S.editClass = false; S.month = null; render(); toast('Class saved.'); loadClass(S.classId); }
     }
-    else if (id === 'admin-entry-form') {
-      await run('adminSaveEntry', { username: S.adminUser, date: S.adminDate, words: Number($('#ad-words').value) }, 'Entry saved.');
-    }
-    else if (id === 'admin-reset-form') {
-      await run('adminResetPassword', { username: S.adminUser, newPassword: $('#ad-pass').value }, 'Password reset.');
-    }
-  } catch (_) { /* error already shown */ }
+  } else if (kind === 'resetPw') {
+    if (v('newPassword').length < 6) return showErr(form, 'The new password needs at least 6 characters.');
+    const name = S.studentName;
+    const out = await run('adminResetPassword', { username: name, newPassword: v('newPassword') }, { form, busy: 'Resetting…' });
+    if (out) { render(); toast(t(`Password reset. Tell ${firstName(name)} the new password.`)); }
+  }
 });
+
+async function undoAdd(added) {
+  const out = S.data.today === added.date
+    ? await run('addMinutes', { minutes: -added.minutes })
+    : await run('saveEntry', { date: added.date, minutes: added.before });
+  if (out) { render(); toast('Undone.'); }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.selected) { S.selected = null; render(); }
+});
+$('#toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
+$('#toast').addEventListener('focusin', () => clearTimeout(toastTimer));
+$('#toast').addEventListener('mouseleave', () => { if ($('#toast').classList.contains('show')) armToast(); });
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+setInterval(() => {
+  const d = localDate();
+  if (d !== S.localDay) { S.localDay = d; refresh(); }
+}, 60000);
 
 // ===== Start =====
-async function loadState(background) {
-  try {
-    S.data = await api('state');
-  } catch (e) {
-    if (S.token) toast(e.message);
-  }
-  if (background && isEditing()) return; // keep what they're typing; the next render picks up the new data
+(async function boot() {
   render();
-}
-
-// True if a field has focus or holds text that hasn't been saved.
-function isEditing() {
-  const fields = [...document.querySelectorAll('#main input')];
-  return fields.includes(document.activeElement) || fields.some(el => el.value !== el.defaultValue);
-}
-
-async function init() {
-  if (!API_URL || API_URL.startsWith('PASTE_')) { render(); return; }
-  S.token = getToken();
-  try {
-    S.info = await api('info');
-  } catch (e) {
-    $('#main').innerHTML = `<section class="card"><p class="error">${esc(e.message)}</p></section>`;
-    return;
-  }
-  if (S.token) { render(); await loadState(); } else render();
-}
-
-// Refresh when the page comes back into view, so numbers stay current.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && S.token && S.data && !S.busy) loadState(true);
-});
-
-init();
+  if (!CONFIGURED) return;
+  const code = (new URLSearchParams(location.search).get('join') || '').trim().toUpperCase();
+  const tasks = [];
+  if (code) tasks.push(loadJoin(code));
+  if (S.token) tasks.push(loadState());
+  else if (!code) tasks.push(api('info').then(() => render(), () => {}));
+  await Promise.allSettled(tasks);
+  // Already in the class the link points to: nothing to ask.
+  if (S.join && S.join.cls && S.data && !isAdmin() && S.data.class.id === S.join.cls.id) { S.join = null; clearJoinParam(); }
+  if (S.data && isAdmin() && S.view === 'practice') S.view = 'classes';
+  render();
+})();
 </script>
 </body>
 </html>
