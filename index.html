@@ -1261,12 +1261,13 @@ setInterval(() => {
   const tasks = [];
   if (code) tasks.push(loadJoin(code));
   if (S.token) tasks.push(loadState());
-  else if (!code) tasks.push(api('info').then(() => render(), () => {}));
+  // The studio name arrives after the login form is up: keep anything already typed.
+  else if (!code) tasks.push(api('info').then(() => render({ keep: true }), () => {}));
   await Promise.allSettled(tasks);
   // Already in the class the link points to: nothing to ask.
   if (S.join && S.join.cls && S.data && !isAdmin() && S.data.class.id === S.join.cls.id) { S.join = null; clearJoinParam(); }
   if (S.data && isAdmin() && S.view === 'practice') S.view = 'classes';
-  render();
+  render({ keep: true });
 })();
 </script>
 </body>
