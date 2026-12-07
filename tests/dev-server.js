@@ -53,7 +53,7 @@ function seed() {
   log(theo, { '2027-03-01': 25, '2027-03-02': 20, '2027-03-03': 30, '2027-03-04': 20 });
   // Ava: weekly goal, met the first two weeks.
   log(ava, { '2027-03-01': 60, '2027-03-03': 50, '2027-03-05': 45, '2027-03-08': 70, '2027-03-10': 90, '2027-03-15': 40 });
-  // Zoe: practised yesterday, not today; missed the day before, so her streak is at risk.
+  // Zoe: practiced yesterday, not today; missed the day before, so her streak is at risk.
   log(zoe, { '2027-03-09': 25, '2027-03-10': 30, '2027-03-11': 25, '2027-03-12': 40, '2027-03-13': 25, '2027-03-14': 30, '2027-03-16': 10 });
   // Ezra's finished class, logged on its last day.
   h.setToday('2027-02-26');

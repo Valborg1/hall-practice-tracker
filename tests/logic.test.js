@@ -193,7 +193,7 @@ test('classStatus and classMonths', () => {
   assert.deepEqual(L.classMonths(CLASS), ['2027-03', '2027-04', '2027-05']);
 });
 
-test('sortRoster: needs a nudge puts never-practised first, then longest gap, then name', () => {
+test('sortRoster: needs a nudge puts never-practiced first, then longest gap, then name', () => {
   const rows = [
     { username: 'bea', daysSince: 1, streak: { current: 5 }, total: 100 },
     { username: 'Ann', daysSince: null, streak: { current: 0 }, total: 0 },
@@ -227,7 +227,7 @@ test('reportRows: one row per student, numbers stay numbers, mixed goal types sp
   assert.equal(r.summary[1][0], 'aaron'); // sorted by name
   const maya = r.summary[2];
   assert.equal(maya[4], 230); // total minutes
-  assert.equal(maya[5], 4); // days practised
+  assert.equal(maya[5], 4); // days practiced
   assert.equal(maya[6], 58); // average
   assert.equal(maya[7], '3 of 6'); // days met, Mar 1–6
   assert.equal(maya[8], '1 of 1'); // weeks met, Mar 7–13 (this week is open)

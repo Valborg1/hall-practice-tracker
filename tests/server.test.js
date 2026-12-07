@@ -100,7 +100,7 @@ test('register writes the Users row and the first Goals row, and logs in', () =>
   assert.equal(u.classId, w.klass.id);
   assert.equal(u.voicePart, 'Alto');
   assert.equal(u.joined, '2027-03-10');
-  assert.equal(u.rounds, '1000');
+  assert.equal(u.rounds, '250');
   assert.equal(u.dailyGoal, undefined);
   assert.deepEqual(goalsOf(w.h, 'Maya R.'), ['2027-03-01 weekly 150']);
   assert.equal(r.me.role, 'student');

@@ -1,6 +1,6 @@
 # Practice Tracker: setup
 
-A practice log for a singing studio. Students join a class with a link, log the minutes they practise, set a daily or weekly goal, and keep a streak. Admins (the teacher) create classes, see every student at a glance, and download an Excel report per class.
+A practice log for a singing studio. Students join a class with a link, log the minutes they practice, set a daily or weekly goal, and keep a streak. Admins (the teacher) create classes, see every student at a glance, and download an Excel report per class.
 
 There are two parts:
 
@@ -72,8 +72,8 @@ A class counts as **active** (upcoming or running) until its end date has passed
 
 On a class page, **Download report** saves `<class name> report <date>.xlsx` with two sheets:
 
-- **Summary**: one row per student. Student, Voice part, Joined, Current goal, Total minutes, Days practised, Avg min per practice day, Days met, Weeks met, Goal met %, Current streak, Longest streak, Last practised.
-- **Daily log**: one row per student per day practised.
+- **Summary**: one row per student. Student, Voice part, Joined, Current goal, Total minutes, Days practiced, Avg min per practice day, Days met, Weeks met, Goal met %, Current streak, Longest streak, Last practiced.
+- **Daily log**: one row per student per day practiced.
 
 The file is built in the browser by `xlsx-writer.js`; nothing extra is downloaded.
 

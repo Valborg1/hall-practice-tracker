@@ -571,7 +571,7 @@ function dashboardHTML(st, cls, today, mode) {
 
   if (status.key === 'finished') {
     const total = L.classTotal(st, cls);
-    hero += `<p class="hint">${t(`${cls.name} is finished. ${self ? 'You' : first} practised ${plural(total, 'minute')}, and ${self ? 'your' : 'the'} longest streak was ${streakText(sk.longest, sk.unit)}. ${self ? 'Bravo!' : ''}`)}</p>`;
+    hero += `<p class="hint">${t(`${cls.name} is finished. ${self ? 'You' : first} practiced ${plural(total, 'minute')}, and ${self ? 'your' : 'the'} longest streak was ${streakText(sk.longest, sk.unit)}. ${self ? 'Bravo!' : ''}`)}</p>`;
   } else if (status.key === 'upcoming') {
     const g = L.goalOn(st.goals, L.recordStart(cls, st.joined));
     hero += `<p class="hint">${t(`${cls.name} starts ${fDay(cls.start)}.${self ? ' Come back then to add your practice.' : ''} Goal: ${L.goalText(g)}.`)}</p>`;
@@ -584,7 +584,7 @@ function dashboardHTML(st, cls, today, mode) {
     if (met) line = `<p class="metline">${self ? t(`Goal met! ${fmt(p.done)} of ${fmt(p.goal)} min. Bravo, ${first}.`) : t(`Goal met: ${fmt(p.done)} of ${fmt(p.goal)} min.`)}</p>`;
     else if (sk.atRisk && sk.current > 0) {
       const span = p.type === 'weekly' ? `${sk.current}-week` : `${sk.current}-day`;
-      line = `<p class="risk">${t(self ? `Practise ${p.type === 'weekly' ? 'this week' : 'today'} to keep your ${span} streak going.` : `The ${span} streak is at risk. Meeting ${word} goal keeps it.`)}</p>`;
+      line = `<p class="risk">${t(self ? `Practice ${p.type === 'weekly' ? 'this week' : 'today'} to keep your ${span} streak going.` : `The ${span} streak is at risk. Meeting ${word} goal keeps it.`)}</p>`;
     } else {
       const rest = p.goal - p.done;
       const fresh = sk.current === 0 && sk.longest > 0 ? `New streak starts ${p.type === 'weekly' ? 'this week' : 'today'}. ` : '';
@@ -666,7 +666,7 @@ function calendarHTML(st, cls, today, mode, readOnly) {
       <button type="button" class="step" data-action="month" data-dir="1" aria-label="Next month"${i >= months.length - 1 ? ' disabled' : ''}>›</button>
     </div>
     <div class="cal">${cells}</div>
-    <div class="legend" aria-hidden="true"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Practised</span><span><i></i>None</span><span><i class="l-today"></i>Today</span></div>
+    <div class="legend" aria-hidden="true"><span><i class="l-met"></i>Goal met</span><span><i class="l-partial"></i>Practiced</span><span><i></i>None</span><span><i class="l-today"></i>Today</span></div>
     ${weekList}
     ${S.selected && S.selected.slice(0, 7) === m && !readOnly ? dayEditorHTML(st, S.selected, mode) : ''}
   </section>`;
@@ -863,7 +863,7 @@ function classPageHTML() {
   return `${head}<section class="card">
     <div class="sortbar"><label for="sort" class="soft small">Sort</label><select id="sort" data-change="sort">${sortOpts.map(([k, l]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <ul class="rrows">${rows.map(r => rosterLineHTML(r, cd.class, today)).join('')}</ul>
-    <table class="rtable"><thead><tr>${sortHead('name', 'Student')}<th scope="col">Voice part</th><th scope="col">Goal</th><th scope="col">Today or week</th>${sortHead('streak', 'Streak')}${sortHead('total', 'Class total', 'n')}${sortHead('nudge', 'Last practised')}</tr></thead>
+    <table class="rtable"><thead><tr>${sortHead('name', 'Student')}<th scope="col">Voice part</th><th scope="col">Goal</th><th scope="col">Today or week</th>${sortHead('streak', 'Streak')}${sortHead('total', 'Class total', 'n')}${sortHead('nudge', 'Last practiced')}</tr></thead>
       <tbody>${rows.map(r => rosterCellsHTML(r, cd.class, today)).join('')}</tbody></table>
   </section>`;
 }
@@ -892,7 +892,7 @@ function rosterLineHTML(r, cls, today) {
 }
 
 function rosterCellsHTML(r, cls, today) {
-  const since = r.lastPractised ? `${fShort(r.lastPractised)}${r.daysSince ? ` (${plural(r.daysSince, 'day')} ago)` : ' (today)'}` : 'Never';
+  const since = r.lastPracticed ? `${fShort(r.lastPracticed)}${r.daysSince ? ` (${plural(r.daysSince, 'day')} ago)` : ' (today)'}` : 'Never';
   const sk = r.streak.current ? streakText(r.streak.current, r.streak.unit) : '–';
   return `<tr><td><button type="button" class="open" data-action="open-student" data-name="${esc(r.username)}">${t(r.username)}</button></td>
     <td>${t(r.voicePart || '–')}</td><td>${t(L.goalText(r.goal))}</td><td>${t(progressText(r.progress) || '–')}</td>

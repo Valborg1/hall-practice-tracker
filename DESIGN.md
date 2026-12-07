@@ -9,7 +9,7 @@ The approved reference mockups (light, dark at risk, 320px) are listed in `docs/
 - **Phone first.** Students open the tracker right after singing. Today's progress and the Add row are visible without scrolling at 390px, and everything fits at 320px.
 - **Numbers are the content.** Minutes and streaks are set large in Fraunces. Chrome stays quiet: flat cards, thin rules, one accent colour (plum).
 - **Encourage, never scold.** Copy is warm and short. It never says "failed" or "missed" to a student.
-- **Say it in words, not just colour.** Every coloured state also has text ("Goal met", "Practise today to keep…").
+- **Say it in words, not just colour.** Every coloured state also has text ("Goal met", "Practice today to keep…").
 - **One moment of delight.** Only the goal-met moment moves. Everything else is still.
 - **Honest records.** A change of amount counts from today; a switch between daily and weekly starts on Sunday. Past days keep the goal that applied then.
 
@@ -26,7 +26,7 @@ Every text pair was checked against WCAG AA; ratios are on `--sheet`.
 | `--rule` | `#eadfd6` | `#3a2f42` | Borders and dividers |
 | `--track` | `#f1e7ee` | `#33283b` | Empty progress bar; running chip |
 | `--plum` | `#7a2e64` (8.7:1) | `#e3a6cf` (8.4:1) | The one accent: buttons, goal met, active tab, focus ring |
-| `--plum-light` | `#eed6e6` | `#4a2a42` | Days practised under the goal; hints; upcoming chip |
+| `--plum-light` | `#eed6e6` | `#4a2a42` | Days practiced under the goal; hints; upcoming chip |
 | `--plum-mid` | `#c98bb5` | `#8a4a76` | Quote rule; join-link border |
 | `--on-plum` | `#ffffff` | `#1f1020` | Text on `--plum` |
 | `--coral` | `#d4673e` (UI only) | `#f09a72` | The Today ring; the goal-met bar flash. Never for text in light mode |
@@ -56,10 +56,10 @@ Dark mode follows `prefers-color-scheme`. There's one palette; the teacher can't
 - **Hero card.** The name and "voice part · class", then Today (or This week) with "20 of 30 min", the bar, and one line under it: what's left to go, the goal-met message, or the coral at-risk line. Then the Add row.
 - **Add row.** A `fieldset` with the legend "Add practice": hours, minutes, Add, in three equal columns (`repeat(3, minmax(0, 1fr))`, 10px gap). The labels are visible, not placeholders. Minutes over 59 are fine, and the echo line under the row shows "= 1 h 30 min". The day editor uses the same row.
 - **Stat tiles.** Exactly two: Streak (sub-line "best N") and This month (sub-line "of N min").
-- **Calendar.** Month switcher limited to the class's months. Day states: met (plum), practised (plum-light), none (white), future (dashed), outside the class (faded, not tappable), today (coral ring), selected (plum outline). Each day has a full `aria-label` ("Thu, Mar 18: 20 min, today"). For weekly goals, a list of weeks sits under the calendar with "(short week)" on scaled weeks.
+- **Calendar.** Month switcher limited to the class's months. Day states: met (plum), practiced (plum-light), none (white), future (dashed), outside the class (faded, not tappable), today (coral ring), selected (plum outline). Each day has a full `aria-label` ("Thu, Mar 18: 20 min, today"). For weekly goals, a list of weeks sits under the calendar with "(short week)" on scaled weeks.
 - **Toast.** A `role="status"` live region at the bottom, with an optional action (Undo after Add).
 - **Admin chips.** "Starts in 5 days", "Week 3 of 12", "Finished".
-- **Roster.** Defaults to "Needs a nudge": never practised first, then the most days since practice, then by name. Under 720px each student is a two-line row; from 720px it's a table with sortable headers.
+- **Roster.** Defaults to "Needs a nudge": never practiced first, then the most days since practice, then by name. Under 720px each student is a two-line row; from 720px it's a table with sortable headers.
 
 ## Motion
 
@@ -77,10 +77,10 @@ There's no sound. Under `prefers-reduced-motion` the notes don't appear and the 
 |---|---|
 | To go | "10 more minutes to meet today’s goal." / "…this week’s goal." |
 | Goal met | "Goal met! 32 of 30 min. Bravo, Maya." |
-| At risk | "Practise today to keep your 14-day streak going." / "Practise this week to keep your 3-week streak going." |
+| At risk | "Practice today to keep your 14-day streak going." / "Practice this week to keep your 3-week streak going." |
 | After a reset | "New streak starts today. 10 more minutes to meet today’s goal." |
 | First day | "Sing a little today and add your minutes here." |
-| Class ended | "Spring Voice is finished. You practised 1,240 minutes, and your longest streak was 21 days. Bravo!" |
+| Class ended | "Spring Voice is finished. You practiced 1,240 minutes, and your longest streak was 21 days. Bravo!" |
 | Name taken | "That name is taken. Try Emma 2 or add your last initial." |
 | Join link while logged in | "You’re logged in as Emma (Spring Voice, ended). Log out and join Fall Voice?" |
 

@@ -10,7 +10,7 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 |---|---|
 | P1 | Students join with a **class code**. Admins share a link `…/?join=K7P2QX` that pre-fills the code; students can also type it. |
 | P2 | Students see **only their own** progress. There's no leaderboard, class total or Group tab. |
-| P3 | **Streak revival:** one missed day or week is forgiven if the next one is met. The forgiven period doesn't add to the count. Two misses in a row reset the streak to 0. There's no limit, so practising every other day never resets the streak; it grows by 1 per met day (OV7). |
+| P3 | **Streak revival:** one missed day or week is forgiven if the next one is met. The forgiven period doesn't add to the count. Two misses in a row reset the streak to 0. There's no limit, so practicing every other day never resets the streak; it grows by 1 per met day (OV7). |
 | P4 | **One account belongs to one class.** Next term the student signs up again. Usernames are unique across the app, ignoring case. |
 | P5 | **A class is active until its end date has passed**, so upcoming classes count as active. A class is inactive once its end date is past. Admins can edit the dates. There's no manual archive. |
 | P6 | **Admins:** every admin sees every class. Admins are created **only from the Sheet menu** "Practice Tracker > Set admin login". The README says to run it from the Sheet, not the script editor, and that every Sheet editor can run it, so share the Sheet only with admins. Admins are removed by deleting their row. |
@@ -114,7 +114,7 @@ UI: atRisk && current > 0 → "Meet today's goal to keep your 5-day streak."
                              or "Meet this week's goal to keep your 3-week streak."
 ```
 
-A daily "met" is `minutes ≥ goal`. A day with some practice below the goal counts as missed for the streak, but the calendar shows it as practised.
+A daily "met" is `minutes ≥ goal`. A day with some practice below the goal counts as missed for the streak, but the calendar shows it as practiced.
 
 ## Screens
 
@@ -131,7 +131,7 @@ A daily "met" is `minutes ≥ goal`. A day with some practice below the goal cou
 | `--rule` | `#eadfd6` | `#3a2f42` | borders |
 | `--track` | `#f1e7ee` | `#33283b` | empty progress bar |
 | `--plum` | `#7a2e64` (8.7:1) | `#e3a6cf` (8.4:1) | the one accent: buttons, goal met, the active tab |
-| `--plum-light` | `#eed6e6` | `#4a2a42` | days practised (under the goal) |
+| `--plum-light` | `#eed6e6` | `#4a2a42` | days practiced (under the goal) |
 | `--plum-mid` | `#c98bb5` | `#8a4a76` | the quote rule |
 | `--on-plum` | `#ffffff` | `#1f1020` | text on plum |
 | `--coral` | `#d4673e` (3.6:1, UI only) | `#f09a72` | the Today ring and the goal-met bar flash |
@@ -157,7 +157,7 @@ A daily "met" is `minutes ≥ goal`. A day with some practice below the goal cou
 - This happens once per day, or once per week for a weekly goal. There's no sound. Under `prefers-reduced-motion` the colour changes with no movement.
 
 **Voice and copy.** Copy is warm, short, and written for young readers; it never says "failed" or "missed" to a student.
-- At risk (D5), in `--coral-text` in the Today section: "Practise today to keep your 14-day streak going." For a weekly goal: "Practise this week to keep your 3-week streak going."
+- At risk (D5), in `--coral-text` in the Today section: "Practice today to keep your 14-day streak going." For a weekly goal: "Practice this week to keep your 3-week streak going."
 - After a reset: "New streak starts today."
 - The Streak tile's sub-line always shows the best streak. The at-risk message appears only in the hero, not twice.
 
@@ -188,10 +188,10 @@ My practice, 390px. First: who and today, plus Add. Second: momentum. Third: his
 
 - **Calendar:**
   - Days outside the class are dimmed and can't be tapped.
-  - States: met, practised, none, future, today (coral ring), selected, outside.
+  - States: met, practiced, none, future, today (coral ring), selected, outside.
   - The day editor sets a day's total with the same hours and minutes boxes.
   - The weekly goal list sits under the calendar, with "(short week)" on scaled weeks.
-- **After the class ends:** the page is read-only, with no Add box and no day editor. A final card shows "Spring Voice is finished. You practised 1,240 minutes, and your longest streak was 21 days. Bravo!"
+- **After the class ends:** the page is read-only, with no Add box and no day editor. A final card shows "Spring Voice is finished. You practiced 1,240 minutes, and your longest streak was 21 days. Bravo!"
 - **Profile:**
   - The goal: Daily or Weekly, with any pending type change and its start date, and the warning that switching restarts the streak.
   - Goal history.
@@ -222,15 +222,15 @@ On the first visit, an empty-state card points at the Add box: "Sing a little to
 - **Class page:**
   - A breadcrumb: "Classes › Spring Voice".
   - The header shows the dates, the student count, the code and Copy link, plus Edit and **Download report**.
-  - **The roster defaults to "Needs a nudge" (D2A):** students with the most days since they last practised come first, then everyone else by name. Other sorts are Name, Streak and Total.
+  - **The roster defaults to "Needs a nudge" (D2A):** students with the most days since they last practiced come first, then everyone else by name. Other sorts are Name, Streak and Total.
   - **Under 720px (D8):** two-line rows. Line 1: name, plus the streak on the right. Line 2: a status such as "4 days since practice" (coral) or "20 of 30 today ✓".
-  - **720px and wider:** the page widens to 960px and becomes a sortable table: Student · Voice part · Goal · Today or week · Streak · Class total · Last practised.
+  - **720px and wider:** the page widens to 960px and becomes a sortable table: Student · Voice part · Goal · Today or week · Streak · Class total · Last practiced.
   - With 0 students: the join link is shown large with Copy, under "Share this link with your students".
 - Student page: the student dashboard, read-only, plus admin tools: edit or delete an entry, reset the password, remove the student.
 - Profile: change password, log out.
 
 **Report** (`<class name> report <date>.xlsx`)
-- Sheet "Summary", one row per student: Student, Voice part, Joined, Current goal (for example "30 min/day"), Total minutes, Days practised, Avg min per practice day, Days met (e.g. "18 of 24"), Weeks met (e.g. "2 of 3"), Goal met %, Current streak, Longest streak, Last practised. Counting starts at `recordStart`.
+- Sheet "Summary", one row per student: Student, Voice part, Joined, Current goal (for example "30 min/day"), Total minutes, Days practiced, Avg min per practice day, Days met (e.g. "18 of 24"), Weeks met (e.g. "2 of 3"), Goal met %, Current streak, Longest streak, Last practiced. Counting starts at `recordStart`.
 - Sheet "Daily log": one row per student per day with minutes > 0.
 - The header row is bold and frozen. Numbers are stored as numbers.
 
@@ -303,13 +303,13 @@ Must-have cases:
   - Valid: (`''`, `25`) → 25, (`1`, `30`) → 90, (`''`, `90`) → 90, (`2`, `''`) → 120, (`12`, `0`) → 720.
   - Invalid: (`''`, `''`), (`0`, `0`), (`-1`, `10`), (`1.5`, `0`), (`abc`, `5`), (`12`, `1`).
 - **num():** wraps every numeral; a snapshot of the rendered My practice contains no digits outside `.num`.
-- **Roster sort:** "Needs a nudge" orders by days since practice, descending, then by name; students who have never practised come first.
+- **Roster sort:** "Needs a nudge" orders by days since practice, descending, then by name; students who have never practiced come first.
 - **goalOn:** before the first row (falls back to the earliest), on a boundary, with a pending future row.
 - **streak, daily:**
   - met, missed, met gives 2.
   - missed, missed gives 0.
   - met, missed, then today open gives 1 and at risk.
-  - A practised-but-under-goal day counts as missed.
+  - A practiced-but-under-goal day counts as missed.
   - Alternating met and missed keeps growing.
   - A class that ends at risk keeps its count.
   - The longest streak survives a reset.
@@ -399,7 +399,7 @@ A and B run in parallel. C and D follow in that order.
 - [x] **T8 (P2)**: README (fresh Sheet, confirm `TIME_ZONE`, new Apps Script deployment, the Sheet menu admin setup with the editor warning, sharing a class link) and a rewritten DESIGN.md (Warm studio tokens for light and dark, the type and numeral rule, components, states, copy voice).
 - [ ] **T9 (P2)**: `/qa` against a test deployment, using `FAKE_TODAY`, then `/design-review` against the approved mockups at 320, 390 and 1280px.
 - [x] **T11 (P1)**: Warm studio styling in `index.html`. Load Fraunces and Atkinson Hyperlegible, set the `:root` tokens for light and dark, add the `num()` helper used by every numeral, the three equal columns of the Add row, the below-360px card padding, and the goal-met motion with its reduced-motion fallback. Verify against `approved-A-light.png` and `approved-A-dark.png`.
-- [x] **T10 (P1)**: security hardening (SEC). Session expiry and pruning, the `CacheService` login limit (with a fake `CacheService` in tests), per-row hash `rounds`. `HASH_ROUNDS` starts at 1000; run `timeHashing()` on the real deployment to tune it (README).
+- [x] **T10 (P1)**: security hardening (SEC). Session expiry and pruning, the `CacheService` login limit (with a fake `CacheService` in tests), per-row hash `rounds`. `HASH_ROUNDS` is 250: `timeHashing()` on the real deployment measured about 1 ms per round (200 rounds took 267 ms), so 250 keeps the hash near 300 ms.
 
 ## GSTACK REVIEW REPORT
 

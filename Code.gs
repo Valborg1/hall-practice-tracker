@@ -15,7 +15,7 @@ const MAX_WEEKLY_GOAL = 5040;              // largest weekly goal, in minutes
 const SESSION_DAYS = 90;                   // a login lasts this many days
 const LOGIN_TRIES = 5;                     // failed logins allowed per name...
 const LOGIN_WINDOW_MINUTES = 15;           // ...in this many minutes
-const HASH_ROUNDS = 1000;                  // for new passwords; run timeHashing() to tune it
+const HASH_ROUNDS = 250;                   // for new passwords; ~270 ms on Apps Script (timeHashing, 2026-12-06)
 const FAKE_TODAY = '';                     // for testing only, e.g. '2027-03-10'. Leave '' for the real date.
 
 const VOICE_PARTS = ['Soprano', 'Mezzo-soprano', 'Alto', 'Tenor', 'Baritone', 'Bass', 'Not sure yet'];

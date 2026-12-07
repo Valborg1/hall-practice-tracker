@@ -171,16 +171,16 @@
 
   function monthStats(student, cls, today, m) {
     const rs = recordStart(cls, student.joined);
-    let total = 0, goal = 0, daysPractised = 0;
+    let total = 0, goal = 0, daysPracticed = 0;
     for (const d of monthDates(m)) {
       if (!inClass(cls, d)) continue;
       const w = student.entries[d] || 0;
       total += w;
-      if (w > 0) daysPractised++;
+      if (w > 0) daysPracticed++;
       if (d >= rs) goal += dayShare(student, d);
     }
     goal = Math.round(goal);
-    return { total, goal, daysPractised, pct: goal ? Math.floor(total / goal * 100) : 0 };
+    return { total, goal, daysPracticed, pct: goal ? Math.floor(total / goal * 100) : 0 };
   }
 
   // Progress toward the goal that covers today: the day, or this week.
@@ -221,13 +221,13 @@
     return rows;
   }
 
-  function lastPractised(student, cls) {
+  function lastPracticed(student, cls) {
     let best = null;
     for (const d in student.entries) if (student.entries[d] > 0 && inClass(cls, d) && (!best || d > best)) best = d;
     return best;
   }
   function daysSincePractice(student, cls, today) {
-    const lp = lastPractised(student, cls);
+    const lp = lastPracticed(student, cls);
     return lp ? daysBetween(lp, minDate(today, cls.end)) : null;
   }
   function classTotal(student, cls) {
@@ -250,7 +250,7 @@
   }
 
   // ===== Roster =====
-  // "Needs a nudge": never practised first, then most days since practice, then by name.
+  // "Needs a nudge": never practiced first, then most days since practice, then by name.
   function sortRoster(rows, key) {
     const byName = (a, b) => a.username.localeCompare(b.username, 'en', { sensitivity: 'base' });
     const cmp = {
@@ -273,14 +273,14 @@
       progress: today >= cls.start && today <= cls.end ? progress(student, cls, today) : null,
       streak: streak(student, cls, today),
       total: classTotal(student, cls),
-      lastPractised: lastPractised(student, cls),
+      lastPracticed: lastPracticed(student, cls),
       daysSince: daysSincePractice(student, cls, today),
     };
   }
 
   // ===== Report =====
-  const SUMMARY_HEADERS = ['Student', 'Voice part', 'Joined', 'Current goal', 'Total minutes', 'Days practised',
-    'Avg min per practice day', 'Days met', 'Weeks met', 'Goal met %', 'Current streak', 'Longest streak', 'Last practised'];
+  const SUMMARY_HEADERS = ['Student', 'Voice part', 'Joined', 'Current goal', 'Total minutes', 'Days practiced',
+    'Avg min per practice day', 'Days met', 'Weeks met', 'Goal met %', 'Current streak', 'Longest streak', 'Last practiced'];
   const LOG_HEADERS = ['Student', 'Date', 'Minutes'];
 
   function unitText(n, unit) { return `${n} ${unit}${n === 1 ? '' : 's'}`; }
@@ -289,14 +289,14 @@
     const sorted = students.slice().sort((a, b) => a.username.localeCompare(b.username, 'en', { sensitivity: 'base' }));
     const summary = sorted.map(s => {
       const total = classTotal(s, cls);
-      let practised = 0;
-      for (const d in s.entries) if (inClass(cls, d) && s.entries[d] > 0) practised++;
+      let practiced = 0;
+      for (const d in s.entries) if (inClass(cls, d) && s.entries[d] > 0) practiced++;
       const rec = goalRecord(s, cls, today), sk = streak(s, cls, today);
       return [
         s.username, s.voicePart || '', s.joined || '', goalText(goalOn(s.goals, minDate(today, cls.end))),
-        total, practised, practised ? Math.round(total / practised) : 0,
+        total, practiced, practiced ? Math.round(total / practiced) : 0,
         rec.days ? `${rec.daysMet} of ${rec.days}` : '', rec.weeks ? `${rec.weeksMet} of ${rec.weeks}` : '',
-        rec.pct, unitText(sk.current, sk.unit), unitText(sk.longest, sk.unit), lastPractised(s, cls) || '',
+        rec.pct, unitText(sk.current, sk.unit), unitText(sk.longest, sk.unit), lastPracticed(s, cls) || '',
       ];
     });
     const log = [];
@@ -312,7 +312,7 @@
     pad, addDays, dayOfWeek, weekStart, nextSunday, daysBetween, daysIn, lastDay, monthDates, shiftMonth, isDate, minDate, maxDate,
     parseDuration, formatDuration,
     goalOn, goalText, recordStart, lastCounted, segments, weekGoal, periods, walk, streak,
-    monthStats, progress, goalRecord, weekRows, lastPractised, daysSincePractice, classTotal,
+    monthStats, progress, goalRecord, weekRows, lastPracticed, daysSincePractice, classTotal,
     classStatus, classMonths, sortRoster, rosterRow, reportRows, unitText,
   };
 });
