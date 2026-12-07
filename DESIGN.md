@@ -53,13 +53,13 @@ Dark mode follows `prefers-color-scheme`. There's one palette; the teacher can't
 ## Components
 
 - **Quote.** A public-domain line about music or singing, one per day, at the top of My practice and the login page.
-- **Hero card.** The name and "voice part · class", then Today (or This week) with "20 of 30 min", the bar, and one line under it: what's left to go, the goal-met message, or the coral at-risk line. Then the Add row.
+- **Hero card.** The student's first name (the teacher sees the full name) and "voice part · class", then Today (or This week) with "20 of 30 min", the bar, and one line under it: what's left to go, the goal-met message, or the coral at-risk line. Then the Add row.
 - **Add row.** A `fieldset` with the legend "Add practice": hours, minutes, Add, in three equal columns (`repeat(3, minmax(0, 1fr))`, 10px gap). The labels are visible, not placeholders. Minutes over 59 are fine, and the echo line under the row shows "= 1 h 30 min". The day editor uses the same row.
 - **Stat tiles.** Exactly two: Streak (sub-line "best N") and This month (sub-line "of N min").
 - **Calendar.** Month switcher limited to the class's months. Day states: met (plum), practiced (plum-light), none (white), future (dashed), outside the class (faded, not tappable), today (coral ring), selected (plum outline). Each day has a full `aria-label` ("Thu, Mar 18: 20 min, today"). For weekly goals, a list of weeks sits under the calendar with "(short week)" on scaled weeks.
 - **Toast.** A `role="status"` live region at the bottom, with an optional action (Undo after Add).
 - **Admin chips.** "Starts in 5 days", "Week 3 of 12", "Finished".
-- **Roster.** Defaults to "Needs a nudge": never practiced first, then the most days since practice, then by name. Under 720px each student is a two-line row; from 720px it's a table with sortable headers.
+- **Roster.** Defaults to "Needs a nudge": never practiced first, then the most days since practice, then by last name. The roster shows full names. Under 720px each student is a two-line row; from 720px it's a table with sortable headers.
 
 ## Motion
 
@@ -81,7 +81,8 @@ There's no sound. Under `prefers-reduced-motion` the notes don't appear and the 
 | After a reset | "New streak starts today. 10 more minutes to meet today’s goal." |
 | First day | "Sing a little today and add your minutes here." |
 | Class ended | "Spring Voice is finished. You practiced 1,240 minutes, and your longest streak was 21 days. Bravo!" |
-| Name taken | "That name is taken. Try Emma 2 or add your last initial." |
+| Already joined | "You’ve already joined Spring Voice with this email. Log in with your email and password." |
+| Shared email, same password | "Someone already uses that password with this email. Pick a different password." |
 | Join link while logged in | "You’re logged in as Emma (Spring Voice, ended). Log out and join Fall Voice?" |
 
 ## Accessibility

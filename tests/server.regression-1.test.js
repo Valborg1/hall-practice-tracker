@@ -21,13 +21,13 @@ function countReads(h, fn) {
 
 function setupClass(students) {
   const h = load();
-  h.ctx.createOrUpdateAdmin('Ms Hall', 'teacher1');
-  const admin = h.call('login', { username: 'Ms Hall', password: 'teacher1' }).token;
+  h.ctx.createOrUpdateAdmin('hall@studio.test', 'Ann', 'Hall', 'teacher1');
+  const admin = h.call('login', { email: 'hall@studio.test', password: 'teacher1' }).token;
   const made = h.call('createClass', { token: admin, name: 'Spring', start: '2027-03-01', end: '2027-05-21' });
   const cls = made.classes.find(c => c.id === made.created);
   const tokens = [];
   for (let i = 0; i < students; i++) {
-    const r = h.call('register', { code: cls.code, username: `Student ${i}`, password: 'secret1', goalType: 'daily', goal: 20 });
+    const r = h.call('register', { code: cls.code, firstName: 'Student', lastName: 'Abcdefghij'[i], email: `s${i}@example.com`, password: 'secret1', goalType: 'daily', goal: 20 });
     tokens.push(r.token);
     h.call('addMinutes', { token: r.token, minutes: 10 + i });
   }

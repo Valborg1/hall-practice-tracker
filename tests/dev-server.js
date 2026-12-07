@@ -1,7 +1,10 @@
 // Runs the app on your computer with Code.gs in a fake, in-memory Sheet. Nothing touches Google.
 //   npm run dev                     today is Thu 2027-03-18
 //   TODAY=2027-05-25 npm run dev    pretend it's another day
-// Then open http://localhost:8080. Logins: "Ms Hall" / teacher1 (admin), "Maya R." / secret1 (student).
+// Then open http://localhost:8080. Logins (email / password):
+//   hall@studio.test / teacher1          admin
+//   maya@example.com / secret1           student
+//   brooks@example.com / secret1 or secret2   siblings Theo and Ava share an email; the password picks
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,8 +23,8 @@ function must(r) { if (!r.ok) throw new Error(r.error); return r; }
 // ===== Demo data =====
 function seed() {
   h.setToday('2027-02-01');
-  h.ctx.createOrUpdateAdmin('Ms Hall', 'teacher1');
-  const admin = must(h.call('login', { username: 'Ms Hall', password: 'teacher1' })).token;
+  h.ctx.createOrUpdateAdmin('hall@studio.test', 'Ann', 'Hall', 'teacher1');
+  const admin = must(h.call('login', { email: 'hall@studio.test', password: 'teacher1' })).token;
   const make = (name, start, end) => {
     const r = must(h.call('createClass', { token: admin, name, start, end }));
     return r.classes.find(c => c.id === r.created);
@@ -32,16 +35,18 @@ function seed() {
 
   // Students join on the first day of their class, so every day counts toward the streak.
   h.setToday('2026-11-02');
-  must(h.call('register', { code: winter.code, username: 'Ezra K.', password: 'secret1', goalType: 'daily', goal: 20, voicePart: 'Baritone' }));
+  must(h.call('register', { code: winter.code, firstName: 'Ezra', lastName: 'Kim', email: 'ezra@example.com', password: 'secret1', goalType: 'daily', goal: 20, voicePart: 'Baritone' }));
   h.setToday('2027-03-01');
-  const join = (username, goalType, goal, voicePart) =>
-    must(h.call('register', { code: spring.code, username, password: 'secret1', goalType, goal, voicePart })).token;
-  const maya = join('Maya R.', 'daily', 30, 'Soprano');
-  const theo = join('Theo B.', 'daily', 20, 'Tenor');
-  const ava = join('Ava L.', 'weekly', 150, 'Alto');
-  join('Liam S.', 'daily', 15, 'Not sure yet');
+  const join = (name, email, goalType, goal, voicePart, password = 'secret1') => {
+    const [firstName, lastName] = name.split(' ');
+    return must(h.call('register', { code: spring.code, firstName, lastName, email, password, goalType, goal, voicePart })).token;
+  };
+  const maya = join('Maya Rossi', 'maya@example.com', 'daily', 30, 'Soprano');
+  const theo = join('Theo Brooks', 'brooks@example.com', 'daily', 20, 'Tenor');
+  const ava = join('Ava Brooks', 'brooks@example.com', 'weekly', 150, 'Alto', 'secret2'); // Theo's sister
+  join('Liam Shah', 'liam@example.com', 'daily', 15, 'Not sure yet');
   h.setToday('2027-03-09');
-  const zoe = join('Zoe P.', 'daily', 25, 'Mezzo-soprano'); // a late joiner
+  const zoe = join('Zoe Park', 'zoe@example.com', 'daily', 25, 'Mezzo-soprano'); // a late joiner
 
   h.setToday(TODAY);
   const log = (token, days) => Object.entries(days).forEach(([d, m]) => { if (d <= TODAY) must(h.call('saveEntry', { token, date: d, minutes: m })); });
@@ -57,7 +62,7 @@ function seed() {
   log(zoe, { '2027-03-09': 25, '2027-03-10': 30, '2027-03-11': 25, '2027-03-12': 40, '2027-03-13': 25, '2027-03-14': 30, '2027-03-16': 10 });
   // Ezra's finished class, logged on its last day.
   h.setToday('2027-02-26');
-  const ezra = must(h.call('login', { username: 'Ezra K.', password: 'secret1' })).token;
+  const ezra = must(h.call('login', { email: 'ezra@example.com', password: 'secret1' })).token;
   for (let d = '2026-11-02'; d <= '2027-02-26'; d = require('../logic.js').addDays(d, 1)) {
     if (d.charCodeAt(9) % 3) must(h.call('saveEntry', { token: ezra, date: d, minutes: 20 + (d.charCodeAt(9) % 4) * 5 }));
   }

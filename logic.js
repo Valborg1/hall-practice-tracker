@@ -5,7 +5,7 @@
  * depend on the device's time zone. The server decides what "today" is.
  *
  * A student looks like:
- *   { username, voicePart, joined, goals: [{from, type, goal}], entries: {date: minutes} }
+ *   { id, firstName, lastName, email, voicePart, joined, goals: [{from, type, goal}], entries: {date: minutes} }
  * A class looks like:
  *   { id, name, code, start, end }
  *
@@ -249,10 +249,17 @@
     return out;
   }
 
+  // ===== Names =====
+  function fullName(s) { return [s.firstName, s.lastName].filter(Boolean).join(' '); }
+  const byText = (a, b) => String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
+  // Last name, then first name: the order a teacher's class list uses.
+  const byLastName = (a, b) => byText(a.lastName || '', b.lastName || '') || byText(a.firstName || '', b.firstName || '');
+
   // ===== Roster =====
   // "Needs a nudge": never practiced first, then most days since practice, then by name.
+  // Rows need firstName and lastName; "by name" means by last name.
   function sortRoster(rows, key) {
-    const byName = (a, b) => a.username.localeCompare(b.username, 'en', { sensitivity: 'base' });
+    const byName = byLastName;
     const cmp = {
       nudge: (a, b) => {
         const da = a.daysSince == null ? Infinity : a.daysSince, db = b.daysSince == null ? Infinity : b.daysSince;
@@ -267,7 +274,10 @@
 
   function rosterRow(student, cls, today) {
     return {
-      username: student.username,
+      id: student.id,
+      name: fullName(student),
+      firstName: student.firstName || '',
+      lastName: student.lastName || '',
       voicePart: student.voicePart || '',
       goal: goalOn(student.goals, minDate(today, cls.end)),
       progress: today >= cls.start && today <= cls.end ? progress(student, cls, today) : null,
@@ -279,21 +289,21 @@
   }
 
   // ===== Report =====
-  const SUMMARY_HEADERS = ['Student', 'Voice part', 'Joined', 'Current goal', 'Total minutes', 'Days practiced',
+  const SUMMARY_HEADERS = ['First name', 'Last name', 'Email', 'Voice part', 'Joined', 'Current goal', 'Total minutes', 'Days practiced',
     'Avg min per practice day', 'Days met', 'Weeks met', 'Goal met %', 'Current streak', 'Longest streak', 'Last practiced'];
-  const LOG_HEADERS = ['Student', 'Date', 'Minutes'];
+  const LOG_HEADERS = ['First name', 'Last name', 'Date', 'Minutes'];
 
   function unitText(n, unit) { return `${n} ${unit}${n === 1 ? '' : 's'}`; }
 
   function reportRows(cls, students, today) {
-    const sorted = students.slice().sort((a, b) => a.username.localeCompare(b.username, 'en', { sensitivity: 'base' }));
+    const sorted = students.slice().sort(byLastName);
     const summary = sorted.map(s => {
       const total = classTotal(s, cls);
       let practiced = 0;
       for (const d in s.entries) if (inClass(cls, d) && s.entries[d] > 0) practiced++;
       const rec = goalRecord(s, cls, today), sk = streak(s, cls, today);
       return [
-        s.username, s.voicePart || '', s.joined || '', goalText(goalOn(s.goals, minDate(today, cls.end))),
+        s.firstName || '', s.lastName || '', s.email || '', s.voicePart || '', s.joined || '', goalText(goalOn(s.goals, minDate(today, cls.end))),
         total, practiced, practiced ? Math.round(total / practiced) : 0,
         rec.days ? `${rec.daysMet} of ${rec.days}` : '', rec.weeks ? `${rec.weeksMet} of ${rec.weeks}` : '',
         rec.pct, unitText(sk.current, sk.unit), unitText(sk.longest, sk.unit), lastPracticed(s, cls) || '',
@@ -302,7 +312,7 @@
     const log = [];
     for (const s of sorted) {
       Object.keys(s.entries).filter(d => inClass(cls, d) && s.entries[d] > 0).sort()
-        .forEach(d => log.push([s.username, d, s.entries[d]]));
+        .forEach(d => log.push([s.firstName || '', s.lastName || '', d, s.entries[d]]));
     }
     return { summary: [SUMMARY_HEADERS].concat(summary), log: [LOG_HEADERS].concat(log) };
   }
@@ -313,6 +323,6 @@
     parseDuration, formatDuration,
     goalOn, goalText, recordStart, lastCounted, segments, weekGoal, periods, walk, streak,
     monthStats, progress, goalRecord, weekRows, lastPracticed, daysSincePractice, classTotal,
-    classStatus, classMonths, sortRoster, rosterRow, reportRows, unitText,
+    classStatus, classMonths, fullName, sortRoster, rosterRow, reportRows, unitText,
   };
 });

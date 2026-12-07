@@ -11,7 +11,8 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 | P1 | Students join with a **class code**. Admins share a link `…/?join=K7P2QX` that pre-fills the code; students can also type it. |
 | P2 | Students see **only their own** progress. There's no leaderboard, class total or Group tab. |
 | P3 | **Streak revival:** one missed day or week is forgiven if the next one is met. The forgiven period doesn't add to the count. Two misses in a row reset the streak to 0. There's no limit, so practicing every other day never resets the streak; it grows by 1 per met day (OV7). |
-| P4 | **One account belongs to one class.** Next term the student signs up again. Usernames are unique across the app, ignoring case. |
+| P4 | **One account belongs to one class.** Next term the student signs up again. Accounts log in with email + password (changed 2026-12-06, see ACCT). |
+| ACCT | **Email accounts (2026-12-06).** Sign-up collects first name, last name, the student's own email and a password; there is no username. One email can hold several accounts (siblings, past terms): login tries each and the password picks. Two live accounts (an admin, or a class that hasn't ended) on one email can't share a password. If several match, admin first, then an unfinished class, then the latest class start. Same email + same name in the same class is refused as "already joined". Every tab keys on a generated user id. Students see their first name; the teacher sees full names; the report has First name, Last name and Email, sorted by last name. |
 | P5 | **A class is active until its end date has passed**, so upcoming classes count as active. A class is inactive once its end date is past. Admins can edit the dates. There's no manual archive. |
 | P6 | **Admins:** every admin sees every class. Admins are created **only from the Sheet menu** "Practice Tracker > Set admin login". The README says to run it from the Sheet, not the script editor, and that every Sheet editor can run it, so share the Sheet only with admins. Admins are removed by deleting their row. |
 | P7 | The report is a **real .xlsx file** built in the browser. **Changed during the build (2026-12-06):** SheetJS Community Edition can't write bold cells, so a small dependency-free writer (`xlsx-writer.js`, about 150 lines, with tests) replaces the vendored SheetJS. It still loads only when Download is clicked, from the same origin. |
@@ -26,11 +27,11 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 | 9A | **Tests run with `node --test`** and need no installs. They cover unit tests of `logic.js`, and `Code.gs` running against an in-memory fake Sheet. A final `/qa` pass happens in a browser. |
 | 10A + OV5 | **Reads take no lock.** Writes take the lock, change the Sheet, **release the lock**, then build the reply outside it. |
 | OV2 | **A student's record starts on their join date:** `recordStart = max(class.start, joinDate)`. Goal %, goal-met counts, streaks and the report count from there. Students can still backfill class days before they joined; those minutes count toward totals, but a missing day before the join date is never held against them. |
-| OV3 | **Rejoining:** opening a `?join=` link while logged in shows "You're logged in as Emma (Spring Voice, ended). Log out and join Fall Voice 2027?" If a username is taken, the error suggests "Try Emma 2 or add your last initial." |
+| OV3 | **Rejoining:** opening a `?join=` link while logged in shows "You're logged in as Emma (Spring Voice, ended). Log out and join Fall Voice 2027?" (Superseded: names no longer need to be unique; see ACCT.) |
 | OV4 | **Change password** is in Profile for every user and asks for the current and new password. The teacher changes the password you set for her. |
 | OV6 | **A class can end while a streak is at risk.** The streak keeps its count, and the report and the page show the same number. |
 | OV8 | **Fresh Sheet.** `Code.gs` finds columns by header name and never by number. |
-| SEC | **Security hardening is part of this build** (chosen 2026-12-06):<br>• Sessions expire `SESSION_DAYS = 90` days after they're created; expired ones are refused and pruned at each login.<br>• Failed logins are counted per username in `CacheService`. 5 failures in 15 minutes gives "Too many tries. Wait 15 minutes or ask your teacher to reset your password." A successful login or an admin reset clears the count.<br>• Each Users row stores its hash rounds (a `rounds` column). The default is raised from 200 to the highest value that keeps a login under ~300 ms, measured on the real deployment.<br>• The minimum password stays at 6 characters, since many users are kids. |
+| SEC | **Security hardening is part of this build** (chosen 2026-12-06):<br>• Sessions expire `SESSION_DAYS = 90` days after they're created; expired ones are refused and pruned at each login.<br>• Failed logins are counted per email in `CacheService`. 5 failures in 15 minutes gives "Too many tries. Wait 15 minutes or ask your teacher to reset your password." A successful login or an admin reset clears the count.<br>• Each Users row stores its hash rounds (a `rounds` column). The default is raised from 200 to the highest value that keeps a login under ~300 ms, measured on the real deployment.<br>• The minimum password stays at 6 characters, since many users are kids. |
 
 ## Architecture
 
@@ -54,10 +55,10 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
                   ▼
   Google Sheet (fresh; all cells plain text; columns found by header name)
      Classes  id | name | code | start | end | createdAt
-     Users    username | passwordHash | salt | rounds | role | classId | voicePart | joined | createdAt
-     Entries  username | date | minutes | updatedAt
-     Goals    username | from | type | goal | updatedAt
-     Sessions token | username | createdAt
+     Users    id | email | firstName | lastName | passwordHash | salt | rounds | role | classId | voicePart | joined | createdAt
+     Entries  userId | date | minutes | updatedAt
+     Goals    userId | from | type | goal | updatedAt
+     Sessions token | userId | createdAt
 ```
 
 `joined` is the sign-up date (`YYYY-MM-DD` in `TIME_ZONE`). The README setup asks you to confirm `TIME_ZONE` for the teacher's location.
@@ -68,7 +69,7 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 |---|---|---|---|
 | `info` | none | no | today, limits |
 | `classByCode` | none | no | returns `{name, start, end, open}` for a valid code. Unknown code → "That class code isn't right. Check with your teacher." |
-| `register` | none | yes | `{code, username, password, goalType, goal, voicePart}`. Refused if the code is unknown or the class has ended. Allowed before the class starts. Writes a Users row (with `joined`) and the first Goals row (`from = class.start`). A taken name returns the OV3 hint. |
+| `register` | none | yes | `{code, firstName, lastName, email, password, goalType, goal, voicePart}`. Refused if the code is unknown or the class has ended. Allowed before the class starts. Writes a Users row (with `joined`) and the first Goals row (`from = class.start`). Same email + name in the class returns JOINED; a password another live account on the email uses returns PASSWORD (ACCT). |
 | `login` / `logout` | –/token | yes | `login` checks the failure count first, records failures, clears it on success, and prunes expired sessions. `auth` refuses sessions older than `SESSION_DAYS`. |
 | `changePassword` | any | yes | `{current, next}`, at least 6 characters. Signs out the user's other sessions. |
 | `state` | student | no | `{me, class, goals, entries, today, config}` |
@@ -77,7 +78,7 @@ Turn the cloned Word Tracker into a practice tracker for a **singing** teacher's
 | `setGoal` | student | yes | type change → `from = next Sunday`; amount change → `from = today`; either one before the record start → `from = recordStart`. Setting again replaces a pending row. Refused after the class ends. |
 | `updateProfile` | student | yes | voicePart (one of the fixed list, or blank) |
 | `state` | admin | no | `{me, classes:[…with studentCount, status]}` |
-| `classData` | admin | no | `{class, students:[{username, voicePart, joined, goals, entries}]}` |
+| `classData` | admin | no | `{class, students:[{id, email, firstName, lastName, voicePart, joined, goals, entries}]}` |
 | `createClass` / `updateClass` | admin | yes | name required; start and end required, with `start ≤ end`. The code is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` and regenerated on collision. Shrinking the dates hides entries outside the new range but doesn't delete them. |
 | `adminSaveEntry` / `adminDeleteEntry` / `adminResetPassword` / `adminRemoveStudent` | admin | yes | the target must be a student |
 | `setAdminLogin()` | Sheet menu | yes | `onOpen` adds the menu. It prompts with `getUi()` and creates or updates an admin. If `getUi()` is unavailable, it tells you to run it from the Sheet menu. |
@@ -204,7 +205,7 @@ My practice, 390px. First: who and today, plus Add. Second: momentum. Third: his
 
 **Sign-up (the join link), in journey order:**
 1. A class card first: "Joining **Spring Voice** · Ms. Hall’s Voice Studio · Mar 1 – May 21".
-2. The name field, with the hint "First name and last initial, like Maya R."
+2. First name and last name side by side, then "Your email" ("You’ll log in with it.").
 3. The password.
 4. The goal: Daily or Weekly, plus the amount.
 5. Voice part (optional, 7 choices).
@@ -365,7 +366,8 @@ Must-have cases:
 |---|---|---|---|---|
 | `addMinutes` | the page is open past midnight or past the class end | yes | the server's date is used and checked against the class window; the page refetches when the date rolls over | toast naming the day, or "This class has ended." |
 | `register` | a mistyped code | yes | `classByCode` fails | "That class code isn't right. Check with your teacher." |
-| `register` | a returning student's name is taken | yes | OV3 hint | "Try Emma 2 or add your last initial." |
+| `register` | same email and name already in the class | yes | JOINED | "You’ve already joined… Log in with your email and password." |
+| `register` | a sibling on the same email picked the same password | yes | PASSWORD | "Someone already uses that password with this email. Pick a different password." |
 | `?join=` | the browser holds last term's login | manual (`/qa`) | OV3 prompt | "Log out and join …?" |
 | role checks | a student posts `classData` directly | yes | `requireAdmin` | error, no data |
 | reads with no lock | a read happens during a delete | no (harmless) | the next refresh fixes it | numbers are stale for a moment |
