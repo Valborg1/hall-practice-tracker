@@ -94,6 +94,7 @@ function doGet() {
 
 function doPost(e) {
   let out;
+  forgetReads();
   try {
     out = handle(JSON.parse(e.postData.contents));
   } catch (err) {
@@ -190,6 +191,7 @@ function handle(req) {
 function withLock(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  forgetReads(); // another request may have written while we waited
   try {
     return fn();
   } finally {
@@ -386,7 +388,7 @@ function findEntry(username, date) {
 
 function writeEntry(username, date, minutes, existing) {
   if (minutes === 0) {
-    if (existing) sheet('Entries').deleteRow(existing._row);
+    if (existing) { sheet('Entries').deleteRow(existing._row); forgetReads('Entries'); }
     return;
   }
   const row = { username: username, date: date, minutes: minutes, updatedAt: now().toISOString() };
@@ -546,6 +548,7 @@ function ensureSheet(ss, name, headers) {
     if (missing.length) sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]);
   }
   sh.setFrozenRows(1);
+  forgetReads(name);
 }
 
 // Creates a missing tab, so the app works on a fresh Sheet.
@@ -564,7 +567,21 @@ function headerRow(sh) {
   return n ? sh.getRange(1, 1, 1, n).getValues()[0].map(h => String(h).trim()) : [];
 }
 
+// Each tab is read at most once per request and reused. Any write to a tab drops its copy,
+// and taking the lock drops them all, so writes always work from fresh rows.
+let READ_CACHE = {};
+
+function forgetReads(name) {
+  if (name) delete READ_CACHE[name];
+  else READ_CACHE = {};
+}
+
 function readRows(name) {
+  if (!READ_CACHE[name]) READ_CACHE[name] = readSheet(name);
+  return READ_CACHE[name];
+}
+
+function readSheet(name) {
   const values = sheet(name).getDataRange().getValues();
   const headers = (values.shift() || []).map(h => String(h).trim());
   return values.map((row, i) => {
@@ -589,17 +606,20 @@ function columnsFor(name, keys) {
 function appendObj(name, obj) {
   const headers = columnsFor(name, Object.keys(obj));
   sheet(name).appendRow(headers.map(h => (h in obj ? String(obj[h]) : '')));
+  forgetReads(name);
 }
 
 function updateRow(name, row, obj) {
   const sh = sheet(name);
   const headers = columnsFor(name, Object.keys(obj));
   Object.keys(obj).forEach(k => sh.getRange(row, headers.indexOf(k) + 1).setValue(String(obj[k])));
+  forgetReads(name);
 }
 
 function deleteRowsWhere(name, test) {
   const sh = sheet(name);
   readRows(name).filter(test).map(r => r._row).sort((a, b) => b - a).forEach(r => sh.deleteRow(r));
+  forgetReads(name);
 }
 
 // Cells may come back as Dates or Numbers if someone edits the Sheet by hand.
