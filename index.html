@@ -215,6 +215,7 @@ body.no-tabs .toast { bottom: 20px; }
 // Paste the Web app URL from Apps Script (Deploy > Manage deployments) here.
 const API_URL = 'https://script.google.com/macros/s/AKfycbxssCQ8UU7zGNWpChg6tjRYR_yX7HfOV0ndS0iSpckqOOAST6RKaIhPmIDu0JutDRD7Rg/exec';
 const TOKEN_KEY = 'practice_tracker_token';
+const REQUEST_TIMEOUT_MS = 30000;
 
 const L = window.Logic;
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -310,11 +311,18 @@ function hideToast() { clearTimeout(toastTimer); $('#toast').classList.remove('s
 // ===== Talking to the server =====
 async function api(action, payload = {}) {
   let out;
+  // Give up on a request that stalls, so the page never waits forever.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }) });
+    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }), signal: ctrl.signal });
     out = await res.json();
   } catch (e) {
-    throw new Error('Couldn’t reach the app. Check your connection and try again.');
+    throw new Error(ctrl.signal.aborted
+      ? 'The app is taking too long to answer. Check your connection and try again.'
+      : 'Couldn’t reach the app. Check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
   }
   if (!out.ok) {
     if (out.code === 'AUTH' && S.token) { setToken(null); S.data = null; S.classData = {}; render(); }
