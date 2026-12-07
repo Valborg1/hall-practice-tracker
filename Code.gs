@@ -13,7 +13,7 @@ const MAX_DAILY_MINUTES = 720;             // most minutes one day can hold (12 
 const MAX_DAILY_GOAL = 720;                // largest daily goal, in minutes
 const MAX_WEEKLY_GOAL = 5040;              // largest weekly goal, in minutes
 const SESSION_DAYS = 90;                   // a login lasts this many days
-const LOGIN_TRIES = 5;                     // failed logins allowed per name...
+const LOGIN_TRIES = 5;                     // failed logins allowed per email...
 const LOGIN_WINDOW_MINUTES = 15;           // ...in this many minutes
 const HASH_ROUNDS = 250;                   // for new passwords; ~270 ms on Apps Script (timeHashing, 2026-12-06)
 const FAKE_TODAY = '';                     // for testing only, e.g. '2027-03-10'. Leave '' for the real date.
@@ -24,10 +24,11 @@ const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 // Columns are found by header name, so their order in the Sheet doesn't matter.
 const SHEETS = {
   Classes: ['id', 'name', 'code', 'start', 'end', 'createdAt'],
-  Users: ['username', 'passwordHash', 'salt', 'rounds', 'role', 'classId', 'voicePart', 'joined', 'createdAt'],
-  Entries: ['username', 'date', 'minutes', 'updatedAt'],
-  Goals: ['username', 'from', 'type', 'goal', 'updatedAt'],   // type is daily or weekly
-  Sessions: ['token', 'username', 'createdAt']
+  // One email can have several accounts (siblings, past classes). The password picks which.
+  Users: ['id', 'email', 'firstName', 'lastName', 'passwordHash', 'salt', 'rounds', 'role', 'classId', 'voicePart', 'joined', 'createdAt'],
+  Entries: ['userId', 'date', 'minutes', 'updatedAt'],
+  Goals: ['userId', 'from', 'type', 'goal', 'updatedAt'],   // type is daily or weekly
+  Sessions: ['token', 'userId', 'createdAt']
 };
 
 // ===== Sheet menu =====
@@ -48,33 +49,47 @@ function setAdminLogin() {
   let ui;
   try { ui = SpreadsheetApp.getUi(); } catch (_) { ui = null; }
   if (!ui) throw new Error('Run this from the Sheet’s Practice Tracker menu, not the script editor.');
-  const name = ui.prompt('Set admin login', 'Admin name (2 to 20 characters):', ui.ButtonSet.OK_CANCEL);
-  if (name.getSelectedButton() !== ui.Button.OK) return;
-  const pw = ui.prompt('Set admin login', 'Password (at least 6 characters):', ui.ButtonSet.OK_CANCEL);
-  if (pw.getSelectedButton() !== ui.Button.OK) return;
+  const ask = text => {
+    const r = ui.prompt('Set admin login', text, ui.ButtonSet.OK_CANCEL);
+    return r.getSelectedButton() === ui.Button.OK ? r.getResponseText() : null;
+  };
+  const email = ask('Admin email (used to log in):');
+  if (email === null) return;
+  const first = ask('First name:');
+  if (first === null) return;
+  const last = ask('Last name:');
+  if (last === null) return;
+  const pw = ask('Password (at least 6 characters):');
+  if (pw === null) return;
   try {
-    ui.alert(createOrUpdateAdmin(name.getResponseText(), pw.getResponseText()));
+    ui.alert(createOrUpdateAdmin(email, first, last, pw));
   } catch (err) {
     ui.alert(err.userMessage || String(err));
   }
 }
 
-function createOrUpdateAdmin(username, password) {
-  const name = cleanUsername(username);
+// Run again with the same email to change that admin's name or password. It also logs them out
+// everywhere and clears a "Too many tries" lock on that email.
+function createOrUpdateAdmin(email, firstName, lastName, password) {
+  const mail = cleanEmail(email);
+  const names = { firstName: cleanName(firstName, 'first'), lastName: cleanName(lastName, 'last') };
   const pw = checkPassword(password);
-  return withLock(() => {
-    const existing = findUser(name);
+  const msg = withLock(() => {
+    const existing = usersByEmail(mail).find(u => u.role === 'admin');
     const salt = Utilities.getUuid();
-    const secret = { passwordHash: hashPassword(pw, salt, HASH_ROUNDS), salt: salt, rounds: HASH_ROUNDS };
+    const secret = Object.assign({ passwordHash: hashPassword(pw, salt, HASH_ROUNDS), salt: salt, rounds: HASH_ROUNDS }, names);
     if (existing) {
-      if (existing.role !== 'admin') fail('“' + existing.username + '” is a student account. Pick another name.');
       updateRow('Users', existing._row, secret);
-      deleteRowsWhere('Sessions', r => same(r.username, existing.username));
-      return 'Updated the password for admin “' + existing.username + '”.';
+      deleteRowsWhere('Sessions', r => r.userId === existing.id);
+      return 'Updated admin ' + mail + '.';
     }
-    appendObj('Users', Object.assign({ username: name, role: 'admin', classId: '', voicePart: '', joined: today(), createdAt: now().toISOString() }, secret));
-    return 'Created admin “' + name + '”. Log in to the app with that name.';
+    appendObj('Users', Object.assign({
+      id: newUserId(), email: mail, role: 'admin', classId: '', voicePart: '', joined: today(), createdAt: now().toISOString()
+    }, secret));
+    return 'Created admin ' + mail + '. Log in to the app with that email.';
   });
+  clearLoginLock(mail);
+  return msg;
 }
 
 // Times password hashing, to pick HASH_ROUNDS. Run it from the script editor and read the log:
@@ -94,6 +109,7 @@ function doGet() {
 
 function doPost(e) {
   let out;
+  forgetReads();
   try {
     out = handle(JSON.parse(e.postData.contents));
   } catch (err) {
@@ -120,36 +136,36 @@ function handle(req) {
   const me = auth(req.token);
   switch (action) {
     case 'state':
-      return stateFor(me.username);
+      return stateFor(me.id);
     case 'logout':
       withLock(() => deleteRowsWhere('Sessions', r => r.token === String(req.token)));
       return { ok: true };
     case 'changePassword':
-      withLock(() => changePassword(me.username, req.current, req.next, String(req.token)));
+      withLock(() => changePassword(me.id, req.current, req.next, String(req.token)));
       return { ok: true };
 
     // Students
     case 'addMinutes': {
       requireStudent(me);
-      const added = withLock(() => addMinutes(me.username, req.minutes));
-      return Object.assign(studentState(me.username), { added: added });
+      const added = withLock(() => addMinutes(me.id, req.minutes));
+      return Object.assign(studentState(me.id), { added: added });
     }
     case 'saveEntry':
       requireStudent(me);
-      withLock(() => saveEntry(me.username, req.date, req.minutes));
-      return studentState(me.username);
+      withLock(() => saveEntry(me.id, req.date, req.minutes));
+      return studentState(me.id);
     case 'deleteEntry':
       requireStudent(me);
-      withLock(() => saveEntry(me.username, req.date, 0));
-      return studentState(me.username);
+      withLock(() => saveEntry(me.id, req.date, 0));
+      return studentState(me.id);
     case 'setGoal':
       requireStudent(me);
-      withLock(() => setGoal(me.username, req.type, req.goal));
-      return studentState(me.username);
+      withLock(() => setGoal(me.id, req.type, req.goal));
+      return studentState(me.id);
     case 'updateProfile':
       requireStudent(me);
-      withLock(() => updateProfile(me.username, req.voicePart));
-      return studentState(me.username);
+      withLock(() => updateProfile(me.id, req));
+      return studentState(me.id);
 
     // Admins
     case 'classData':
@@ -158,29 +174,29 @@ function handle(req) {
     case 'createClass': {
       requireAdmin(me);
       const id = withLock(() => createClass(req));
-      return Object.assign(adminState(me.username), { created: id });
+      return Object.assign(adminState(me.id), { created: id });
     }
     case 'updateClass':
       requireAdmin(me);
       withLock(() => updateClass(req));
-      return adminState(me.username);
+      return adminState(me.id);
     case 'adminSaveEntry': {
       requireAdmin(me);
-      const classId = withLock(() => saveEntry(mustFindStudent(req.username).username, req.date, req.minutes));
+      const classId = withLock(() => saveEntry(mustFindStudent(req.userId).id, req.date, req.minutes));
       return classData(classId);
     }
     case 'adminDeleteEntry': {
       requireAdmin(me);
-      const classId = withLock(() => saveEntry(mustFindStudent(req.username).username, req.date, 0));
+      const classId = withLock(() => saveEntry(mustFindStudent(req.userId).id, req.date, 0));
       return classData(classId);
     }
     case 'adminResetPassword':
       requireAdmin(me);
-      withLock(() => resetPassword(mustFindStudent(req.username).username, req.newPassword));
+      withLock(() => resetPassword(mustFindStudent(req.userId).id, req.newPassword));
       return { ok: true };
     case 'adminRemoveStudent': {
       requireAdmin(me);
-      const classId = withLock(() => removeStudent(mustFindStudent(req.username).username));
+      const classId = withLock(() => removeStudent(mustFindStudent(req.userId).id));
       return classData(classId);
     }
   }
@@ -190,6 +206,7 @@ function handle(req) {
 function withLock(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  forgetReads(); // another request may have written while we waited
   try {
     return fn();
   } finally {
@@ -208,49 +225,97 @@ function register(req) {
   const cls = findClassByCode(req.code);
   if (!cls) fail('That class code isn’t right. Check with your teacher.', 'CODE');
   if (today() > cls.end) fail('This class has finished.', 'ENDED');
-  const username = cleanUsername(req.username);
+  const firstName = cleanName(req.firstName, 'first');
+  const lastName = cleanName(req.lastName, 'last');
+  const email = cleanEmail(req.email);
   const password = checkPassword(req.password);
   const type = checkGoalType(req.goalType);
   const goal = checkGoal(type, req.goal);
   const voicePart = checkVoicePart(req.voicePart);
 
-  const token = withLock(() => {
-    if (findUser(username)) fail('That name is taken. Try ' + username.slice(0, 18) + ' 2 or add your last initial.', 'TAKEN');
+  const made = withLock(() => {
+    const mine = usersByEmail(email);
+    if (mine.some(u => u.classId === cls.id && same(u.firstName, firstName) && same(u.lastName, lastName))) {
+      fail('You’ve already joined ' + cls.name + ' with this email. Log in with your email and password.', 'JOINED');
+    }
+    // The password picks the account at login, so it can't match another live account on this email.
+    // (Siblings sharing an email each use their own password.)
+    if (mine.some(u => isLive(u) && passwordMatches(u, password))) {
+      fail('Someone already uses that password with this email. Pick a different password.', 'PASSWORD');
+    }
     const salt = Utilities.getUuid();
     const stamp = now().toISOString();
+    const userId = newUserId();
     appendObj('Users', {
-      username: username, passwordHash: hashPassword(password, salt, HASH_ROUNDS), salt: salt, rounds: HASH_ROUNDS,
+      id: userId, email: email, firstName: firstName, lastName: lastName,
+      passwordHash: hashPassword(password, salt, HASH_ROUNDS), salt: salt, rounds: HASH_ROUNDS,
       role: 'student', classId: cls.id, voicePart: voicePart, joined: today(), createdAt: stamp
     });
-    appendObj('Goals', { username: username, from: cls.start, type: type, goal: goal, updatedAt: stamp });
-    return newSession(username);
+    appendObj('Goals', { userId: userId, from: cls.start, type: type, goal: goal, updatedAt: stamp });
+    return { id: userId, token: newSession(userId) };
   });
-  return Object.assign(stateFor(username), { token: token });
+  return Object.assign(stateFor(made.id), { token: made.token });
 }
 
+// Every account on the email is tried; the password decides. If more than one matches:
+// an admin first, then a class that hasn't ended, then the class that starts last.
 function login(req) {
-  const key = 'login:' + String(req.username || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const email = String(req.email || '').trim().toLowerCase();
+  const key = loginKey(email);
   const cache = CacheService.getScriptCache();
   const tries = Number(cache.get(key)) || 0;
   if (tries >= LOGIN_TRIES) fail('Too many tries. Wait ' + LOGIN_WINDOW_MINUTES + ' minutes or ask your teacher to reset your password.', 'LIMIT');
 
-  const user = findUser(req.username);
   const password = String(req.password || '');
-  if (!user || hashPassword(password, user.salt, Number(user.rounds) || 200) !== user.passwordHash) {
+  const matches = usersByEmail(email).filter(u => passwordMatches(u, password));
+  if (!matches.length) {
     cache.put(key, String(tries + 1), LOGIN_WINDOW_MINUTES * 60);
-    fail('Wrong name or password.');
+    fail('Wrong email or password.');
   }
   cache.remove(key);
+  const user = matches.map(u => ({ u: u, rank: loginRank(u) })).sort((a, b) => {
+    for (let i = 0; i < a.rank.length; i++) if (a.rank[i] !== b.rank[i]) return a.rank[i] < b.rank[i] ? 1 : -1;
+    return 0;
+  })[0].u;
   const token = withLock(() => {
     deleteRowsWhere('Sessions', r => expired(r.createdAt)); // prune old logins
-    return newSession(user.username);
+    return newSession(user.id);
   });
-  return Object.assign(stateFor(user.username), { token: token });
+  return Object.assign(stateFor(user.id), { token: token });
 }
 
-function newSession(username) {
+// Higher sorts first: admin, then a class that hasn't ended, then the latest class start.
+function loginRank(u) {
+  const cls = readRows('Classes').find(c => c.id === u.classId);
+  return [u.role === 'admin' ? 1 : 0, isLive(u) ? 1 : 0, cls ? cls.start : '', u.createdAt || ''];
+}
+
+// An admin, or a student whose class hasn't ended.
+function isLive(u) {
+  if (u.role === 'admin') return true;
+  const cls = readRows('Classes').find(c => c.id === u.classId);
+  return !!cls && cls.end >= today();
+}
+
+function passwordMatches(user, password) {
+  return hashPassword(String(password || ''), user.salt, Number(user.rounds) || 200) === user.passwordHash;
+}
+
+function loginKey(email) {
+  return 'login:' + String(email || '').trim().toLowerCase();
+}
+
+function clearLoginLock(email) {
+  CacheService.getScriptCache().remove(loginKey(email));
+}
+
+function newUserId() {
+  return 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+}
+
+function newSession(userId) {
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  appendObj('Sessions', { token: token, username: username, createdAt: now().toISOString() });
+  appendObj('Sessions', { token: token, userId: userId, createdAt: now().toISOString() });
   return token;
 }
 
@@ -263,7 +328,7 @@ function auth(token) {
   if (!token) failAuth();
   const session = readRows('Sessions').find(r => r.token === String(token));
   if (!session || expired(session.createdAt)) failAuth();
-  const user = findUser(session.username);
+  const user = findUser(session.userId);
   if (!user) failAuth();
   return user;
 }
@@ -283,23 +348,46 @@ function setPassword(user, password) {
   updateRow('Users', user._row, { passwordHash: hashPassword(password, salt, HASH_ROUNDS), salt: salt, rounds: HASH_ROUNDS });
 }
 
+// The new password can't match another live account on the same email (it picks the account).
+function checkPasswordFree(user, password) {
+  if (usersByEmail(user.email).some(u => u.id !== user.id && isLive(u) && passwordMatches(u, password))) {
+    fail('Someone already uses that password with this email. Pick a different password.', 'PASSWORD');
+  }
+}
+
 // Signs out the user's other sessions; the one in use stays.
-function changePassword(username, current, next, keepToken) {
-  const user = findUser(username);
-  if (hashPassword(String(current || ''), user.salt, Number(user.rounds) || 200) !== user.passwordHash) fail('Your current password isn’t right.');
-  setPassword(user, checkPassword(next));
-  deleteRowsWhere('Sessions', r => same(r.username, username) && r.token !== keepToken);
+function changePassword(userId, current, next, keepToken) {
+  const user = findUser(userId);
+  if (!passwordMatches(user, current)) fail('Your current password isn’t right.');
+  const pw = checkPassword(next);
+  checkPasswordFree(user, pw);
+  setPassword(user, pw);
+  deleteRowsWhere('Sessions', r => r.userId === userId && r.token !== keepToken);
 }
 
-function resetPassword(username, newPassword) {
+function resetPassword(userId, newPassword) {
   const pw = checkPassword(newPassword);
-  setPassword(findUser(username), pw);
-  deleteRowsWhere('Sessions', r => same(r.username, username)); // logs them out everywhere
-  CacheService.getScriptCache().remove('login:' + username.toLowerCase());
+  const user = findUser(userId);
+  checkPasswordFree(user, pw);
+  setPassword(user, pw);
+  deleteRowsWhere('Sessions', r => r.userId === userId); // logs them out everywhere
+  clearLoginLock(user.email);
 }
 
-function updateProfile(username, voicePart) {
-  updateRow('Users', findUser(username)._row, { voicePart: checkVoicePart(voicePart) });
+// Names, email and voice part. Fields left out of the request keep their value.
+function updateProfile(userId, req) {
+  const user = findUser(userId);
+  const change = {};
+  if (req.firstName !== undefined) change.firstName = cleanName(req.firstName, 'first');
+  if (req.lastName !== undefined) change.lastName = cleanName(req.lastName, 'last');
+  if (req.email !== undefined) change.email = cleanEmail(req.email);
+  if (req.voicePart !== undefined) change.voicePart = checkVoicePart(req.voicePart);
+  const after = Object.assign({}, user, change);
+  if (usersByEmail(after.email).some(u => u.id !== user.id && u.classId === user.classId &&
+      same(u.firstName, after.firstName) && same(u.lastName, after.lastName))) {
+    fail('Another account in your class already has that name and email.');
+  }
+  if (Object.keys(change).length) updateRow('Users', user._row, change);
 }
 
 // ===== Goals =====
@@ -307,8 +395,8 @@ function updateProfile(username, voicePart) {
 // so this week finishes under the old type; on a Sunday it starts today. Before the student's
 // record starts (or on its first day), any change applies from the record start.
 // Each call first drops changes that haven't started yet, so the latest choice wins.
-function setGoal(username, type, goal) {
-  const user = findUser(username);
+function setGoal(userId, type, goal) {
+  const user = findUser(userId);
   const cls = classOf(user);
   const t = checkGoalType(type);
   const g = checkGoal(t, goal);
@@ -316,7 +404,7 @@ function setGoal(username, type, goal) {
   if (day > cls.end) fail('This class has ended.');
   const rs = maxDate(cls.start, user.joined || cls.start);
 
-  const mine = readRows('Goals').filter(r => same(r.username, username)).sort(byFrom);
+  const mine = readRows('Goals').filter(r => r.userId === userId).sort(byFrom);
   const current = goalOn(mine.filter(r => r.from <= day), day);
 
   let from;
@@ -328,10 +416,10 @@ function setGoal(username, type, goal) {
 
   // Drop pending changes, and any change already starting on `from` (setting again replaces it).
   const drop = r => r.from > day || r.from === from;
-  deleteRowsWhere('Goals', r => same(r.username, username) && drop(r));
+  deleteRowsWhere('Goals', r => r.userId === userId && drop(r));
   const before = goalOn(mine.filter(r => !drop(r)), from);
   if (before && before.type === t && Number(before.goal) === g) return; // back to the goal they had
-  appendObj('Goals', { username: user.username, from: from, type: t, goal: g, updatedAt: now().toISOString() });
+  appendObj('Goals', { userId: user.id, from: from, type: t, goal: g, updatedAt: now().toISOString() });
 }
 
 function goalOn(goals, date) {
@@ -340,16 +428,16 @@ function goalOn(goals, date) {
   return g || goals[0] || null;
 }
 
-function goalsOf(username) {
-  return readRows('Goals').filter(r => same(r.username, username)).sort(byFrom)
+function goalsOf(userId) {
+  return readRows('Goals').filter(r => r.userId === userId).sort(byFrom)
     .map(r => ({ from: r.from, type: r.type, goal: Number(r.goal) || 0 }));
 }
 
 // ===== Entries =====
 // The date must be inside the class and not in the future. 0 minutes deletes the day.
 // Returns the student's class id.
-function saveEntry(username, date, minutes) {
-  const user = findUser(username);
+function saveEntry(userId, date, minutes) {
+  const user = findUser(userId);
   const cls = classOf(user);
   const d = String(date || '');
   if (!isDate(d)) fail('Pick a valid date.');
@@ -357,14 +445,14 @@ function saveEntry(username, date, minutes) {
   if (d > today()) fail('You can’t log practice for a future day.');
   const m = toInt(minutes);
   if (!(m >= 0 && m <= MAX_DAILY_MINUTES)) fail('Minutes must be a whole number from 0 to ' + MAX_DAILY_MINUTES + ' (12 hours).');
-  writeEntry(user.username, d, m, findEntry(username, d));
+  writeEntry(user.id, d, m, findEntry(user.id, d));
   return cls.id;
 }
 
 // Adds minutes to today's entry (negative to undo). The server's date is used so a page
 // left open past midnight logs to the real day; the page is told which date was used.
-function addMinutes(username, minutes) {
-  const user = findUser(username);
+function addMinutes(userId, minutes) {
+  const user = findUser(userId);
   const cls = classOf(user);
   const date = today();
   if (date < cls.start) fail('Your class starts ' + fmtDay(cls.start) + '. Add practice from then.');
@@ -372,32 +460,32 @@ function addMinutes(username, minutes) {
   const m = toInt(minutes);
   if (!(m !== 0 && Math.abs(m) <= MAX_DAILY_MINUTES)) fail('Enter a whole number of minutes.');
 
-  const existing = findEntry(username, date);
+  const existing = findEntry(user.id, date);
   const before = existing ? Number(existing.minutes) || 0 : 0;
   const after = Math.max(0, before + m);
   if (after > MAX_DAILY_MINUTES) fail('That would make today ' + after + ' minutes. A day holds at most 12 hours (720 minutes).');
-  writeEntry(user.username, date, after, existing);
+  writeEntry(user.id, date, after, existing);
   return { date: date, minutes: after - before, before: before, after: after };
 }
 
-function findEntry(username, date) {
-  return readRows('Entries').find(r => same(r.username, username) && r.date === date) || null;
+function findEntry(userId, date) {
+  return readRows('Entries').find(r => r.userId === userId && r.date === date) || null;
 }
 
-function writeEntry(username, date, minutes, existing) {
+function writeEntry(userId, date, minutes, existing) {
   if (minutes === 0) {
-    if (existing) sheet('Entries').deleteRow(existing._row);
+    if (existing) { sheet('Entries').deleteRow(existing._row); forgetReads('Entries'); }
     return;
   }
-  const row = { username: username, date: date, minutes: minutes, updatedAt: now().toISOString() };
+  const row = { userId: userId, date: date, minutes: minutes, updatedAt: now().toISOString() };
   if (existing) updateRow('Entries', existing._row, row);
   else appendObj('Entries', row);
 }
 
-function entriesOf(username, cls) {
+function entriesOf(userId, cls) {
   const out = {};
   readRows('Entries').forEach(e => {
-    if (same(e.username, username) && e.date >= cls.start && e.date <= cls.end) out[e.date] = Number(e.minutes) || 0;
+    if (e.userId === userId && e.date >= cls.start && e.date <= cls.end) out[e.date] = Number(e.minutes) || 0;
   });
   return out;
 }
@@ -461,41 +549,42 @@ function requireStudent(me) {
   if (me.role !== 'student') fail('Admin accounts don’t keep a practice log. Open a student from a class instead.');
 }
 
-function mustFindStudent(name) {
-  const u = findUser(name);
+function mustFindStudent(id) {
+  const u = findUser(id);
   if (!u || u.role !== 'student') fail('That student doesn’t exist.');
   return u;
 }
 
 // Returns the student's class id.
-function removeStudent(username) {
-  const user = findUser(username);
-  ['Entries', 'Sessions', 'Goals', 'Users'].forEach(name => deleteRowsWhere(name, r => same(r.username, username)));
+function removeStudent(userId) {
+  const user = findUser(userId);
+  ['Entries', 'Sessions', 'Goals'].forEach(name => deleteRowsWhere(name, r => r.userId === userId));
+  deleteRowsWhere('Users', r => r.id === userId);
   return user.classId;
 }
 
 // ===== State sent to the page =====
-function stateFor(username) {
-  const user = findUser(username);
-  return user.role === 'admin' ? adminState(username) : studentState(username);
+function stateFor(userId) {
+  const user = findUser(userId);
+  return user.role === 'admin' ? adminState(userId) : studentState(userId);
 }
 
 // A student gets their own data only.
-function studentState(username) {
-  const user = findUser(username);
+function studentState(userId) {
+  const user = findUser(userId);
   const cls = classOf(user);
   return {
     ok: true,
     today: today(),
     config: config(),
-    me: { username: user.username, role: 'student', voicePart: user.voicePart, joined: user.joined },
+    me: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, role: 'student', voicePart: user.voicePart, joined: user.joined },
     class: publicClass(cls),
-    goals: goalsOf(user.username),
-    entries: entriesOf(user.username, cls)
+    goals: goalsOf(user.id),
+    entries: entriesOf(user.id, cls)
   };
 }
 
-function adminState(username) {
+function adminState(userId) {
   const counts = {};
   readRows('Users').forEach(u => { if (u.role === 'student') counts[u.classId] = (counts[u.classId] || 0) + 1; });
   const day = today();
@@ -503,7 +592,11 @@ function adminState(username) {
     studentCount: counts[c.id] || 0,
     active: c.end >= day
   })).sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
-  return { ok: true, today: day, config: config(), me: { username: findUser(username).username, role: 'admin' }, classes: classes };
+  return { ok: true, today: day, config: config(), me: adminMe(findUser(userId)), classes: classes };
+}
+
+function adminMe(user) {
+  return { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, role: 'admin' };
 }
 
 function classData(id) {
@@ -511,7 +604,10 @@ function classData(id) {
   if (!cls) fail('That class doesn’t exist.');
   const students = readRows('Users')
     .filter(u => u.role === 'student' && u.classId === cls.id)
-    .map(u => ({ username: u.username, voicePart: u.voicePart, joined: u.joined, goals: goalsOf(u.username), entries: entriesOf(u.username, cls) }));
+    .map(u => ({
+      id: u.id, email: u.email, firstName: u.firstName, lastName: u.lastName, voicePart: u.voicePart, joined: u.joined,
+      goals: goalsOf(u.id), entries: entriesOf(u.id, cls)
+    }));
   return { ok: true, today: today(), config: config(), class: publicClass(cls), students: students };
 }
 
@@ -546,6 +642,7 @@ function ensureSheet(ss, name, headers) {
     if (missing.length) sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]);
   }
   sh.setFrozenRows(1);
+  forgetReads(name);
 }
 
 // Creates a missing tab, so the app works on a fresh Sheet.
@@ -564,7 +661,21 @@ function headerRow(sh) {
   return n ? sh.getRange(1, 1, 1, n).getValues()[0].map(h => String(h).trim()) : [];
 }
 
+// Each tab is read at most once per request and reused. Any write to a tab drops its copy,
+// and taking the lock drops them all, so writes always work from fresh rows.
+let READ_CACHE = {};
+
+function forgetReads(name) {
+  if (name) delete READ_CACHE[name];
+  else READ_CACHE = {};
+}
+
 function readRows(name) {
+  if (!READ_CACHE[name]) READ_CACHE[name] = readSheet(name);
+  return READ_CACHE[name];
+}
+
+function readSheet(name) {
   const values = sheet(name).getDataRange().getValues();
   const headers = (values.shift() || []).map(h => String(h).trim());
   return values.map((row, i) => {
@@ -589,17 +700,20 @@ function columnsFor(name, keys) {
 function appendObj(name, obj) {
   const headers = columnsFor(name, Object.keys(obj));
   sheet(name).appendRow(headers.map(h => (h in obj ? String(obj[h]) : '')));
+  forgetReads(name);
 }
 
 function updateRow(name, row, obj) {
   const sh = sheet(name);
   const headers = columnsFor(name, Object.keys(obj));
   Object.keys(obj).forEach(k => sh.getRange(row, headers.indexOf(k) + 1).setValue(String(obj[k])));
+  forgetReads(name);
 }
 
 function deleteRowsWhere(name, test) {
   const sh = sheet(name);
   readRows(name).filter(test).map(r => r._row).sort((a, b) => b - a).forEach(r => sh.deleteRow(r));
+  forgetReads(name);
 }
 
 // Cells may come back as Dates or Numbers if someone edits the Sheet by hand.
@@ -611,10 +725,16 @@ function normalize(v) {
   return v === null || v === undefined ? '' : String(v).trim();
 }
 
-function findUser(name) {
-  const key = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function findUser(id) {
+  const key = String(id || '');
   if (!key) return null;
-  return readRows('Users').find(u => u.username.toLowerCase() === key) || null;
+  return readRows('Users').find(u => u.id === key) || null;
+}
+
+function usersByEmail(email) {
+  const key = String(email || '').trim().toLowerCase();
+  if (!key) return [];
+  return readRows('Users').filter(u => u.email.toLowerCase() === key);
 }
 
 function same(a, b) {
@@ -622,10 +742,20 @@ function same(a, b) {
 }
 
 // ===== Checks =====
-function cleanUsername(v) {
+// which is 'first' or 'last'. Letters in any language, spaces, and . ' -
+function cleanName(v, which) {
   const s = String(v || '').trim().replace(/\s+/g, ' ');
-  if (s.length < 2 || s.length > 20) fail('Your name must be 2 to 20 characters.');
-  if (!/^[A-Za-z0-9 _.'\-]+$/.test(s)) fail('Your name can use letters, numbers, spaces, and _ . \' -');
+  if (!s) fail('Enter your ' + which + ' name.');
+  if (s.length > 30) fail('Your ' + which + ' name can be at most 30 characters.');
+  if (!/^\p{L}[\p{L}\p{M} .'’\-]*$/u.test(s)) fail('Your ' + which + ' name can use letters, spaces, and . \' -');
+  return s;
+}
+
+// Stored in lowercase. The first character can't be one the Sheet reads as a formula (= + - @).
+function cleanEmail(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) fail('Enter your email.');
+  if (s.length > 100 || !/^[a-z0-9._%'’][^\s@]*@[^\s@]+\.[^\s@]+$/.test(s)) fail('That email doesn’t look right. Check it and try again.');
   return s;
 }
 

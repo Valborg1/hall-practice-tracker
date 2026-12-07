@@ -8,7 +8,7 @@ const CLASS = { id: 'c1', name: 'Spring Voice', start: '2027-03-01', end: '2027-
 const daily = (goal = 30, from = '2027-03-01') => ({ from, type: 'daily', goal });
 const weekly = (goal = 140, from = '2027-03-01') => ({ from, type: 'weekly', goal });
 function student(entries = {}, goals = [daily()], joined = '2027-03-01') {
-  return { username: 'Maya', voicePart: 'Soprano', joined, goals, entries };
+  return { id: 'u1', firstName: 'Maya', lastName: 'Rossi', email: 'maya@example.com', voicePart: 'Soprano', joined, goals, entries };
 }
 const d = n => `2027-03-${String(n).padStart(2, '0')}`;
 
@@ -195,15 +195,15 @@ test('classStatus and classMonths', () => {
 
 test('sortRoster: needs a nudge puts never-practiced first, then longest gap, then name', () => {
   const rows = [
-    { username: 'bea', daysSince: 1, streak: { current: 5 }, total: 100 },
-    { username: 'Ann', daysSince: null, streak: { current: 0 }, total: 0 },
-    { username: 'cal', daysSince: 4, streak: { current: 0 }, total: 50 },
-    { username: 'Dee', daysSince: 1, streak: { current: 9 }, total: 300 },
+    { firstName: 'Kid', lastName: 'bea', daysSince: 1, streak: { current: 5 }, total: 100 },
+    { firstName: 'Kid', lastName: 'Ann', daysSince: null, streak: { current: 0 }, total: 0 },
+    { firstName: 'Kid', lastName: 'cal', daysSince: 4, streak: { current: 0 }, total: 50 },
+    { firstName: 'Kid', lastName: 'Dee', daysSince: 1, streak: { current: 9 }, total: 300 },
   ];
-  assert.deepEqual(L.sortRoster(rows, 'nudge').map(r => r.username), ['Ann', 'cal', 'bea', 'Dee']);
-  assert.deepEqual(L.sortRoster(rows, 'name').map(r => r.username), ['Ann', 'bea', 'cal', 'Dee']);
-  assert.deepEqual(L.sortRoster(rows, 'streak').map(r => r.username), ['Dee', 'bea', 'Ann', 'cal']);
-  assert.deepEqual(L.sortRoster(rows, 'total').map(r => r.username), ['Dee', 'bea', 'cal', 'Ann']);
+  assert.deepEqual(L.sortRoster(rows, 'nudge').map(r => r.lastName), ['Ann', 'cal', 'bea', 'Dee']);
+  assert.deepEqual(L.sortRoster(rows, 'name').map(r => r.lastName), ['Ann', 'bea', 'cal', 'Dee']);
+  assert.deepEqual(L.sortRoster(rows, 'streak').map(r => r.lastName), ['Dee', 'bea', 'Ann', 'cal']);
+  assert.deepEqual(L.sortRoster(rows, 'total').map(r => r.lastName), ['Dee', 'bea', 'cal', 'Ann']);
 });
 
 test('rosterRow: days since practice', () => {
@@ -212,26 +212,33 @@ test('rosterRow: days since practice', () => {
   assert.equal(L.rosterRow(student({}), CLASS, d(6)).daysSince, null);
 });
 
+test('fullName joins first and last, skipping blanks', () => {
+  assert.equal(L.fullName({ firstName: 'Maya', lastName: 'Rossi' }), 'Maya Rossi');
+  assert.equal(L.fullName({ firstName: 'Maya', lastName: '' }), 'Maya');
+});
+
 test('reportRows: header only with no students', () => {
   const r = L.reportRows(CLASS, [], d(10));
   assert.equal(r.summary.length, 1);
-  assert.equal(r.summary[0][0], 'Student');
+  assert.deepEqual(r.summary[0].slice(0, 3), ['First name', 'Last name', 'Email']);
+  assert.deepEqual(r.log[0], ['First name', 'Last name', 'Date', 'Minutes']);
   assert.equal(r.log.length, 1);
 });
 
 test('reportRows: one row per student, numbers stay numbers, mixed goal types split', () => {
   const a = student({ [d(1)]: 30, [d(2)]: 30, [d(3)]: 30, [d(8)]: 140 }, [daily(30), weekly(140, d(7))]);
-  const b = { ...student({}), username: 'aaron', voicePart: '' };
+  const b = { ...student({}), id: 'u2', firstName: 'Zoe', lastName: 'adams', email: '', voicePart: '' };
   const r = L.reportRows(CLASS, [a, b], d(15));
   assert.equal(r.summary.length, 3);
-  assert.equal(r.summary[1][0], 'aaron'); // sorted by name
+  assert.deepEqual(r.summary[1].slice(0, 3), ['Zoe', 'adams', '']); // sorted by last name, any case
   const maya = r.summary[2];
-  assert.equal(maya[4], 230); // total minutes
-  assert.equal(maya[5], 4); // days practiced
-  assert.equal(maya[6], 58); // average
-  assert.equal(maya[7], '3 of 6'); // days met, Mar 1–6
-  assert.equal(maya[8], '1 of 1'); // weeks met, Mar 7–13 (this week is open)
-  assert.equal(typeof maya[9], 'number');
-  assert.equal(maya[12], d(8));
-  assert.deepEqual(r.log.slice(1).map(x => x[1]), [d(1), d(2), d(3), d(8)]);
+  assert.deepEqual(maya.slice(0, 3), ['Maya', 'Rossi', 'maya@example.com']);
+  assert.equal(maya[6], 230); // total minutes
+  assert.equal(maya[7], 4); // days practiced
+  assert.equal(maya[8], 58); // average
+  assert.equal(maya[9], '3 of 6'); // days met, Mar 1–6
+  assert.equal(maya[10], '1 of 1'); // weeks met, Mar 7–13 (this week is open)
+  assert.equal(typeof maya[11], 'number');
+  assert.equal(maya[14], d(8));
+  assert.deepEqual(r.log.slice(1).map(x => x.slice(0, 3)), [d(1), d(2), d(3), d(8)].map(x => ['Maya', 'Rossi', x]));
 });

@@ -87,6 +87,11 @@ legend { font-weight: 700; font-size: .9rem; padding: 0; margin-bottom: 6px; flo
 .f + .f, .f + .seg, .seg + .f, .f + .btn, .f + .row, .seg + .row { margin-top: 12px; }
 .f label, .f .lbl { font-size: .85rem; color: var(--soft); }
 .f .help { font-size: .8rem; color: var(--soft); }
+/* First and last name side by side; stacked on the narrowest phones. */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pair > .f { margin-top: 0; }
+.pair + .f { margin-top: 12px; }
+@media (max-width: 359px) { .pair { grid-template-columns: 1fr; } }
 input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; height: 48px; padding: 0 12px; width: 100%; min-width: 0; }
 select { padding-right: 8px; }
 input.n { font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }
@@ -215,6 +220,7 @@ body.no-tabs .toast { bottom: 20px; }
 // Paste the Web app URL from Apps Script (Deploy > Manage deployments) here.
 const API_URL = 'https://script.google.com/macros/s/AKfycbxssCQ8UU7zGNWpChg6tjRYR_yX7HfOV0ndS0iSpckqOOAST6RKaIhPmIDu0JutDRD7Rg/exec';
 const TOKEN_KEY = 'practice_tracker_token';
+const REQUEST_TIMEOUT_MS = 30000;
 
 const L = window.Logic;
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -244,7 +250,7 @@ const S = {
   data: null,            // the `state` reply: a student's own data, or an admin's class list
   view: 'practice',      // student: practice | profile. admin: classes | class | student | profile
   classId: null,         // admin: the open class
-  studentName: null,     // admin: the open student
+  studentId: null,       // admin: the open student's id
   classData: {},         // admin: class id -> `classData` reply
   classError: null,
   month: null,           // calendar month, YYYY-MM
@@ -270,7 +276,7 @@ const num = n => `<span class="num">${esc(n)}</span>`;
 const t = s => esc(s).replace(/\d(?:[\d,.:]*\d)?/g, m => num(m));
 const fmt = n => Number(n).toLocaleString('en-US');
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
-const firstName = name => String(name).split(' ')[0];
+const fullName = p => L.fullName(p);
 const studio = () => (S.config && S.config.studioName) || 'Practice Tracker';
 const isAdmin = () => S.data && S.data.me && S.data.me.role === 'admin';
 
@@ -310,11 +316,18 @@ function hideToast() { clearTimeout(toastTimer); $('#toast').classList.remove('s
 // ===== Talking to the server =====
 async function api(action, payload = {}) {
   let out;
+  // Give up on a request that stalls, so the page never waits forever.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }) });
+    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...payload }), signal: ctrl.signal });
     out = await res.json();
   } catch (e) {
-    throw new Error('Couldn’t reach the app. Check your connection and try again.');
+    throw new Error(ctrl.signal.aborted
+      ? 'The app is taking too long to answer. Check your connection and try again.'
+      : 'Couldn’t reach the app. Check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
   }
   if (!out.ok) {
     if (out.code === 'AUTH' && S.token) { setToken(null); S.data = null; S.classData = {}; render(); }
@@ -475,7 +488,7 @@ function authHTML() {
   <section class="card">
     <h2>Log in</h2>
     <form data-form="login" class="stack" novalidate>
-      <div class="f"><label for="li-name">Your name</label><input id="li-name" name="username" autocomplete="username" autocapitalize="words" required></div>
+      <div class="f"><label for="li-email">Email</label><input id="li-email" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>
       <div class="f"><label for="li-pw">Password</label><input id="li-pw" name="password" type="password" autocomplete="current-password" required></div>
       <p class="err" role="alert"></p>
       <button class="btn" type="submit">Log in</button>
@@ -505,8 +518,12 @@ function signupHTML() {
   <section class="card">
     ${today && today < cls.start ? `<p class="hint" style="margin:0 0 14px">Class starts ${t(fDay(cls.start))}. Set your goal now.</p>` : ''}
     <form data-form="signup" novalidate>
-      <div class="f"><label for="su-name">Your name</label><input id="su-name" name="username" autocomplete="username" autocapitalize="words" maxlength="20" required>
-        <span class="help">First name and last initial, like Maya R.</span></div>
+      <div class="pair">
+        <div class="f"><label for="su-first">First name</label><input id="su-first" name="firstName" autocomplete="given-name" autocapitalize="words" maxlength="30" required></div>
+        <div class="f"><label for="su-last">Last name</label><input id="su-last" name="lastName" autocomplete="family-name" autocapitalize="words" maxlength="30" required></div>
+      </div>
+      <div class="f"><label for="su-email">Your email</label><input id="su-email" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="100" required>
+        <span class="help">You’ll log in with it.</span></div>
       <div class="f"><label for="su-pw">Password</label><input id="su-pw" name="password" type="password" autocomplete="new-password" required>
         <span class="help">At least 6 characters.</span></div>
       <fieldset><legend>Your practice goal</legend>
@@ -521,7 +538,7 @@ function signupHTML() {
       <p class="err" role="alert"></p>
       <button class="btn" type="submit" style="margin-top:16px">Join class</button>
     </form>
-    <button class="link" type="button" data-action="join-other">Not your class? Enter a different code</button>
+    <button class="link" type="button" data-action="join-other">Already joined, or not your class? Go back</button>
   </section>`;
 }
 
@@ -534,19 +551,22 @@ function voiceOptions(current) {
 function rejoinHTML() {
   if (S.join.loading) return `<section class="card"><p class="soft">Checking class code…</p></section>`;
   const me = S.data.me;
-  const who = isAdmin() ? `${me.username} (admin)` : `${me.username} (${S.data.class.name}${S.data.today > S.data.class.end ? ', ended' : ''})`;
+  const who = isAdmin() ? `${fullName(me)} (admin)` : `${fullName(me)} (${S.data.class.name}${S.data.today > S.data.class.end ? ', ended' : ''})`;
   if (S.join.error) {
     return `<section class="card stack"><p>${t(S.join.error)}</p><button class="btn ghost" type="button" data-action="join-stay">Back to my practice</button></section>`;
   }
   return `<section class="card stack">
     <p>You’re logged in as <strong>${t(who)}</strong>. Log out and join <strong>${t(S.join.cls.name)}</strong>?</p>
     <div class="row"><button class="btn" type="button" data-action="join-logout">Log out and join</button>
-    <button class="btn ghost" type="button" data-action="join-stay">Stay as ${t(me.username)}</button></div>
+    <button class="btn ghost" type="button" data-action="join-stay">Stay as ${t(me.firstName)}</button></div>
   </section>`;
 }
 
 // ===== Student: My practice =====
-function studentOf(d) { return { username: d.me.username, voicePart: d.me.voicePart, joined: d.me.joined, goals: d.goals, entries: d.entries }; }
+function studentOf(d) {
+  const m = d.me;
+  return { id: m.id, firstName: m.firstName, lastName: m.lastName, email: m.email, voicePart: m.voicePart, joined: m.joined, goals: d.goals, entries: d.entries };
+}
 
 function practiceHTML() {
   const d = S.data;
@@ -565,9 +585,10 @@ function dashboardHTML(st, cls, today, mode) {
   const self = mode === 'self';
   const status = L.classStatus(cls, today);
   const sk = L.streak(st, cls, today);
-  const first = firstName(st.username);
+  const first = st.firstName;
   const sub = [st.voicePart, cls.name].filter(Boolean).join(' · ');
-  let hero = `<div class="who"><h2>${t(st.username)}</h2><p class="sub">${t(sub)}</p></div>`;
+  // A student sees their first name; the teacher sees the full name.
+  let hero = `<div class="who"><h2>${t(self ? st.firstName : fullName(st))}</h2><p class="sub">${t(sub)}</p></div>`;
 
   if (status.key === 'finished') {
     const total = L.classTotal(st, cls);
@@ -678,7 +699,7 @@ function dayEditorHTML(st, date, mode) {
   return `<div class="editor">
     <h4>${t(fDay(date))}</h4>
     <p class="soft small">${mins ? t(`Logged: ${L.formatDuration(mins)}`) : 'Nothing logged'}</p>
-    <form data-form="day" data-date="${date}" data-who="${esc(mode === 'admin' ? st.username : '')}" novalidate style="margin-top:10px">
+    <form data-form="day" data-date="${date}" data-who="${esc(mode === 'admin' ? st.id : '')}" novalidate style="margin-top:10px">
       <div class="quick">
         <div class="f"><label for="day-h">hours</label><input id="day-h" name="hours" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" value="${h || ''}"></div>
         <div class="f"><label for="day-m">minutes</label><input id="day-m" name="minutes" class="n" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" value="${mins ? mm : ''}"></div>
@@ -686,7 +707,7 @@ function dayEditorHTML(st, date, mode) {
       </div>
       <p class="echo" aria-live="polite"></p><p class="err" role="alert"></p>
     </form>
-    <div class="row">${mins ? `<button type="button" class="link danger" data-action="day-delete" data-date="${date}" data-who="${esc(mode === 'admin' ? st.username : '')}">Delete this day</button>` : ''}
+    <div class="row">${mins ? `<button type="button" class="link danger" data-action="day-delete" data-date="${date}" data-who="${esc(mode === 'admin' ? st.id : '')}">Delete this day</button>` : ''}
       <button type="button" class="link" data-action="day-close">Close</button></div>
   </div>`;
 }
@@ -739,11 +760,17 @@ function studentProfileHTML() {
       <li>Missed one? Meet the next one and your streak carries on.</li>
       <li>Miss two in a row and a new streak starts.</li>
     </ul></section>
-  <section class="card"><h3>Voice part</h3>
-    <form data-form="voice" novalidate>
-      <div class="f"><label for="vp" class="sr">Voice part</label><select id="vp" name="voicePart"><option value="">Not chosen</option>${voiceOptions(d.me.voicePart)}</select></div>
+  <section class="card"><h3>Your details</h3>
+    <form data-form="details" class="stack" novalidate>
+      <div class="pair">
+        <div class="f"><label for="pf-first">First name</label><input id="pf-first" name="firstName" autocomplete="given-name" autocapitalize="words" maxlength="30" value="${esc(d.me.firstName)}"></div>
+        <div class="f"><label for="pf-last">Last name</label><input id="pf-last" name="lastName" autocomplete="family-name" autocapitalize="words" maxlength="30" value="${esc(d.me.lastName)}"></div>
+      </div>
+      <div class="f"><label for="pf-email">Email</label><input id="pf-email" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="100" value="${esc(d.me.email)}">
+        <span class="help">You log in with it.</span></div>
+      <div class="f"><label for="vp">Voice part</label><select id="vp" name="voicePart"><option value="">Not chosen</option>${voiceOptions(d.me.voicePart)}</select></div>
       <p class="err" role="alert"></p>
-      <button class="btn ghost" type="submit" style="margin-top:12px">Save voice part</button>
+      <button class="btn ghost" type="submit">Save details</button>
     </form></section>
   ${passwordCardHTML()}
   <button class="btn ghost" type="button" data-action="logout">Log out</button>`;
@@ -773,11 +800,11 @@ function passwordCardHTML() {
 // ===== Admin =====
 function adminHTML() {
   if (S.view === 'profile') {
-    return `<h1 class="sr">Profile</h1><section class="card"><h2>${t(S.data.me.username)}</h2><p class="soft">Admin</p></section>
+    return `<h1 class="sr">Profile</h1><section class="card"><h2>${t(fullName(S.data.me))}</h2><p class="soft">Admin · ${t(S.data.me.email)}</p></section>
       ${passwordCardHTML()}<button class="btn ghost" type="button" data-action="logout">Log out</button>`;
   }
   if (S.view === 'class' && S.classId) return classPageHTML();
-  if (S.view === 'student' && S.classId && S.studentName) return studentPageHTML();
+  if (S.view === 'student' && S.classId && S.studentId) return studentPageHTML();
   return classesHTML();
 }
 
@@ -886,15 +913,15 @@ function progressText(p) {
 function rosterLineHTML(r, cls, today) {
   const s = rosterStatus(r, cls, today);
   const sk = r.streak.current ? streakText(r.streak.current, r.streak.unit) : '–';
-  return `<li><button type="button" class="rrow" data-action="open-student" data-name="${esc(r.username)}">
-    <span class="l1"><span>${t(r.username)}</span><span class="sk">${t(sk)}</span></span>
+  return `<li><button type="button" class="rrow" data-action="open-student" data-id="${esc(r.id)}">
+    <span class="l1"><span>${t(r.name)}</span><span class="sk">${t(sk)}</span></span>
     <span class="l2${s.warn ? ' warn' : ''}">${t(s.text)}${r.streak.atRisk && r.streak.current ? ' · streak at risk' : ''}</span></button></li>`;
 }
 
 function rosterCellsHTML(r, cls, today) {
   const since = r.lastPracticed ? `${fShort(r.lastPracticed)}${r.daysSince ? ` (${plural(r.daysSince, 'day')} ago)` : ' (today)'}` : 'Never';
   const sk = r.streak.current ? streakText(r.streak.current, r.streak.unit) : '–';
-  return `<tr><td><button type="button" class="open" data-action="open-student" data-name="${esc(r.username)}">${t(r.username)}</button></td>
+  return `<tr><td><button type="button" class="open" data-action="open-student" data-id="${esc(r.id)}">${t(r.name)}</button></td>
     <td>${t(r.voicePart || '–')}</td><td>${t(L.goalText(r.goal))}</td><td>${t(progressText(r.progress) || '–')}</td>
     <td>${t(sk)}${r.streak.atRisk && r.streak.current ? ' <span class="warn small">at risk</span>' : ''}</td>
     <td class="n">${num(fmt(r.total))}</td><td class="${r.daysSince == null || r.daysSince >= 2 ? 'warn' : ''}">${t(since)}</td></tr>`;
@@ -903,26 +930,34 @@ function rosterCellsHTML(r, cls, today) {
 function studentPageHTML() {
   const c = openClass(), cd = S.classData[S.classId];
   if (!c || !cd) return classPageHTML();
-  const st = cd.students.find(s => s.username === S.studentName);
+  const st = openStudent();
   if (!st) { S.view = 'class'; return classPageHTML(); }
+  const name = fullName(st);
   return `<nav class="crumbs" aria-label="Breadcrumb"><button type="button" class="link" data-action="go-classes">Classes</button><span aria-hidden="true">›</span>
-      <button type="button" class="link" data-action="open-class" data-id="${esc(c.id)}">${t(c.name)}</button><span aria-hidden="true">›</span><span>${t(st.username)}</span></nav>
+      <button type="button" class="link" data-action="open-class" data-id="${esc(c.id)}">${t(c.name)}</button><span aria-hidden="true">›</span><span>${t(name)}</span></nav>
     ${dashboardHTML(st, cd.class, cd.today, 'admin')}
     <section class="card"><h3>Admin tools</h3>
-      <p class="soft small">Tap a day in the calendar to add, change, or delete ${t(firstName(st.username))}’s minutes.</p>
+      ${st.email ? `<p class="small">Email: <a href="mailto:${esc(st.email)}">${t(st.email)}</a></p>` : ''}
+      <p class="soft small">Tap a day in the calendar to add, change, or delete ${t(st.firstName)}’s minutes.</p>
       <form data-form="resetPw" novalidate style="margin-top:12px">
-        <div class="f"><label for="rp">New password for ${t(st.username)}</label><input id="rp" name="newPassword" autocomplete="off"><span class="help">At least 6 characters. They’ll be logged out everywhere.</span></div>
+        <div class="f"><label for="rp">New password for ${t(name)}</label><input id="rp" name="newPassword" autocomplete="off"><span class="help">At least 6 characters. They’ll be logged out everywhere.</span></div>
         <p class="err" role="alert"></p>
         <button class="btn ghost" type="submit" style="margin-top:12px">Reset password</button>
       </form>
-      <button type="button" class="btn danger" data-action="remove-student" style="margin-top:16px">Remove ${t(firstName(st.username))} from the class</button>
+      <button type="button" class="btn danger" data-action="remove-student" style="margin-top:16px">Remove ${t(st.firstName)} from the class</button>
     </section>`;
+}
+
+// Admin: the student whose page is open.
+function openStudent() {
+  const cd = S.classData[S.classId];
+  return (cd && cd.students.find(s => s.id === S.studentId)) || null;
 }
 
 // ===== Goal-met moment (D3): once per day, or once per week for a weekly goal =====
 function celebrate(st, cls, today) {
   const p = L.progress(st, cls, today);
-  const key = `pt_met_${st.username}_${p.type === 'weekly' ? L.weekStart(today) : today}`;
+  const key = `pt_met_${st.id}_${p.type === 'weekly' ? L.weekStart(today) : today}`;
   try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) {}
   const fill = document.querySelector('.hero .bar span');
   const wrap = document.querySelector('.hero .barwrap');
@@ -1011,7 +1046,7 @@ document.addEventListener('click', async e => {
   if (a === 'tab') {
     S.view = el.dataset.tab;
     S.selected = null;
-    if (S.view === 'classes') { S.classId = null; S.studentName = null; }
+    if (S.view === 'classes') { S.classId = null; S.studentId = null; }
     render();
     window.scrollTo(0, 0);
   } else if (a === 'month') {
@@ -1029,13 +1064,13 @@ document.addEventListener('click', async e => {
   } else if (a === 'day-delete') {
     const date = el.dataset.date, who = el.dataset.who;
     const out = who
-      ? await run('adminDeleteEntry', { username: who, date })
+      ? await run('adminDeleteEntry', { userId: who, date })
       : await run('deleteEntry', { date });
     if (out) { S.selected = null; render(); toast(t(`${fDay(date)} cleared.`)); }
   } else if (a === 'logout') {
     try { await api('logout'); } catch (err) { /* logged out locally either way */ }
     setToken(null);
-    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentName: null, selected: null, month: null });
+    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentId: null, selected: null, month: null });
     render();
   } else if (a === 'retry') {
     S.loadError = null;
@@ -1056,7 +1091,7 @@ document.addEventListener('click', async e => {
   } else if (a === 'join-logout') {
     try { await api('logout'); } catch (err) { /* fine */ }
     setToken(null);
-    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentName: null, selected: null, month: null });
+    Object.assign(S, { data: null, classData: {}, view: 'practice', classId: null, studentId: null, selected: null, month: null });
     render();
   } else if (a === 'toggle-inactive') {
     S.showInactive = !S.showInactive;
@@ -1069,7 +1104,7 @@ document.addEventListener('click', async e => {
     S.newClassOpen = false;
     render();
   } else if (a === 'open-class') {
-    Object.assign(S, { view: 'class', classId: el.dataset.id, studentName: null, editClass: false, selected: null, month: null, justCreated: null });
+    Object.assign(S, { view: 'class', classId: el.dataset.id, studentId: null, editClass: false, selected: null, month: null, justCreated: null });
     render();
     window.scrollTo(0, 0);
     loadClass(el.dataset.id);
@@ -1078,7 +1113,7 @@ document.addEventListener('click', async e => {
     render();
     loadClass(S.classId);
   } else if (a === 'go-classes') {
-    Object.assign(S, { view: 'classes', classId: null, studentName: null, editClass: false, selected: null });
+    Object.assign(S, { view: 'classes', classId: null, studentId: null, editClass: false, selected: null });
     render();
   } else if (a === 'copy-link') {
     copyLink(el.dataset.code);
@@ -1095,15 +1130,17 @@ document.addEventListener('click', async e => {
     S.sort = el.dataset.sort;
     render();
   } else if (a === 'open-student') {
-    Object.assign(S, { view: 'student', studentName: el.dataset.name, selected: null, month: null });
+    Object.assign(S, { view: 'student', studentId: el.dataset.id, selected: null, month: null });
     render();
     window.scrollTo(0, 0);
   } else if (a === 'remove-student') {
-    const c = openClass(), name = S.studentName;
+    const c = openClass(), st = openStudent();
+    if (!st) return;
+    const name = fullName(st);
     if (!window.confirm(`Remove ${name} from ${c.name}? This deletes all of their practice and can’t be undone.`)) return;
-    const out = await run('adminRemoveStudent', { username: name });
+    const out = await run('adminRemoveStudent', { userId: st.id });
     if (out) {
-      Object.assign(S, { view: 'class', studentName: null, selected: null });
+      Object.assign(S, { view: 'class', studentId: null, selected: null });
       S.data.classes.forEach(k => { if (k.id === c.id) k.studentCount = out.students.length; });
       render();
       toast(t(`${name} was removed.`));
@@ -1144,21 +1181,26 @@ document.addEventListener('submit', async e => {
   const v = name => (form.elements[name] ? form.elements[name].value : '');
 
   if (kind === 'login') {
-    if (!v('username').trim() || !v('password')) return showErr(form, 'Enter your name and password.');
-    const out = await run('login', { username: v('username'), password: v('password') }, { form, busy: 'Logging in…' });
+    if (!v('email').trim() || !v('password')) return showErr(form, 'Enter your email and password.');
+    const out = await run('login', { email: v('email').trim(), password: v('password') }, { form, busy: 'Logging in…' });
     if (out) { S.view = isAdmin() ? 'classes' : 'practice'; render(); }
   } else if (kind === 'code') {
     const code = v('code').trim().toUpperCase();
     if (!code) return showErr(form, 'Type the code your teacher gave you.');
     await loadJoin(code);
-    if (S.join && S.join.cls) { const n = $('#su-name'); if (n) n.focus(); }
+    if (S.join && S.join.cls) { const n = $('#su-first'); if (n) n.focus(); }
   } else if (kind === 'signup') {
     const type = form.querySelector('input[name=goalType]:checked').value;
     const goal = Number(v('goal'));
     const max = type === 'weekly' ? (S.config.maxWeeklyGoal || 5040) : (S.config.maxDailyGoal || 720);
+    if (!v('firstName').trim()) return showErr(form, 'Enter your first name.');
+    if (!v('lastName').trim()) return showErr(form, 'Enter your last name.');
+    if (!/^\S+@\S+\.\S+$/.test(v('email').trim())) return showErr(form, 'Enter your email, like name@example.com.');
+    if (v('password').length < 6) return showErr(form, 'Password must be at least 6 characters.');
     if (!(Number.isInteger(goal) && goal >= 1 && goal <= max)) return showErr(form, `Pick a goal from 1 to ${max} minutes.`);
     const out = await run('register', {
-      code: S.join.code, username: v('username'), password: v('password'), goalType: type, goal, voicePart: v('voicePart'),
+      code: S.join.code, firstName: v('firstName'), lastName: v('lastName'), email: v('email').trim(), password: v('password'),
+      goalType: type, goal, voicePart: v('voicePart'),
     }, { form, busy: 'Joining…' });
     if (out) {
       S.join = null;
@@ -1185,7 +1227,7 @@ document.addEventListener('submit', async e => {
     if (!r.ok) return showErr(form, r.error);
     const date = form.dataset.date, who = form.dataset.who;
     const out = who
-      ? await run('adminSaveEntry', { username: who, date, minutes: r.minutes }, { form, busy: 'Saving…' })
+      ? await run('adminSaveEntry', { userId: who, date, minutes: r.minutes }, { form, busy: 'Saving…' })
       : await run('saveEntry', { date, minutes: r.minutes }, { form, busy: 'Saving…' });
     if (out) { S.selected = null; render(); toast(t(`${fDay(date)} updated.`)); }
   } else if (kind === 'goal') {
@@ -1199,9 +1241,12 @@ document.addEventListener('submit', async e => {
       const pending = out.goals.find(g => g.from > L.maxDate(out.today, L.recordStart(out.class, out.me.joined)));
       toast(t(pending ? `Saved. Your new goal starts ${fDay(pending.from)}.` : 'Goal saved.'));
     }
-  } else if (kind === 'voice') {
-    const out = await run('updateProfile', { voicePart: v('voicePart') }, { form, busy: 'Saving…' });
-    if (out) { render(); toast('Voice part saved.'); }
+  } else if (kind === 'details') {
+    if (!v('firstName').trim() || !v('lastName').trim()) return showErr(form, 'Enter your first and last name.');
+    if (!/^\S+@\S+\.\S+$/.test(v('email').trim())) return showErr(form, 'Enter your email, like name@example.com.');
+    const body = { firstName: v('firstName'), lastName: v('lastName'), email: v('email').trim(), voicePart: v('voicePart') };
+    const out = await run('updateProfile', body, { form, busy: 'Saving…' });
+    if (out) { render(); toast('Details saved.'); }
   } else if (kind === 'password') {
     if (v('next').length < 6) return showErr(form, 'Your new password needs at least 6 characters.');
     const out = await run('changePassword', { current: v('current'), next: v('next') }, { form, busy: 'Saving…' });
@@ -1227,9 +1272,10 @@ document.addEventListener('submit', async e => {
     }
   } else if (kind === 'resetPw') {
     if (v('newPassword').length < 6) return showErr(form, 'The new password needs at least 6 characters.');
-    const name = S.studentName;
-    const out = await run('adminResetPassword', { username: name, newPassword: v('newPassword') }, { form, busy: 'Resetting…' });
-    if (out) { render(); toast(t(`Password reset. Tell ${firstName(name)} the new password.`)); }
+    const st = openStudent();
+    if (!st) return;
+    const out = await run('adminResetPassword', { userId: st.id, newPassword: v('newPassword') }, { form, busy: 'Resetting…' });
+    if (out) { render(); toast(t(`Password reset. Tell ${st.firstName} the new password.`)); }
   }
 });
 
@@ -1261,12 +1307,13 @@ setInterval(() => {
   const tasks = [];
   if (code) tasks.push(loadJoin(code));
   if (S.token) tasks.push(loadState());
-  else if (!code) tasks.push(api('info').then(() => render(), () => {}));
+  // The studio name arrives after the login form is up: keep anything already typed.
+  else if (!code) tasks.push(api('info').then(() => render({ keep: true }), () => {}));
   await Promise.allSettled(tasks);
   // Already in the class the link points to: nothing to ask.
   if (S.join && S.join.cls && S.data && !isAdmin() && S.data.class.id === S.join.cls.id) { S.join = null; clearJoinParam(); }
   if (S.data && isAdmin() && S.view === 'practice') S.view = 'classes';
-  render();
+  render({ keep: true });
 })();
 </script>
 </body>
