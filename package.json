@@ -1,0 +1,10 @@
+{
+  "name": "practice-tracker",
+  "private": true,
+  "description": "Practice Tracker for a singing studio. No dependencies: the tests use Node's built-in runner.",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "dev": "node tests/dev-server.js"
+  }
+}
