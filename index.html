@@ -218,8 +218,8 @@ const TOKEN_KEY = 'practice_tracker_token';
 
 const L = window.Logic;
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-// On your own computer (tests/dev-server.js) the page talks to the local test server.
-const ENDPOINT = API_URL.startsWith('PASTE_') && LOCAL ? '/api' : API_URL;
+// On your own computer (npm run dev) the page always talks to the local test server, never the live Sheet.
+const ENDPOINT = LOCAL ? '/api' : API_URL;
 const CONFIGURED = !ENDPOINT.startsWith('PASTE_');
 
 // Public-domain words about music and singing; one per day.
